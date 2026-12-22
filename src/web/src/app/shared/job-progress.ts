@@ -4,7 +4,7 @@ import { Job } from '../core/jobs/jobs.service';
 @Component({
   selector: 'app-job-progress',
   template: `
-    @if (job(); as j) {
+    @if (shown(); as j) {
       <div class="job" [attr.data-status]="j.status">
         <div class="row">
           <span class="status">{{ label() }}</span>
@@ -30,5 +30,8 @@ import { Job } from '../core/jobs/jobs.service';
 })
 export class JobProgress {
   readonly job = input<Job | null>(null);
+  /** Leaves once the job has succeeded, where the screen itself shows the result. */
+  readonly untilDone = input(false);
+  protected readonly shown = computed(() => (this.untilDone() && this.job()?.status === 'succeeded' ? null : this.job()));
   protected readonly label = computed(() => this.job()?.status ?? '');
 }

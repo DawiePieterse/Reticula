@@ -106,7 +106,7 @@ import { constructionName, feederRows, money } from './design-facts';
   `,
   styles: `
     .banner ul { margin: .35rem 0 0; padding-left: 1.1rem; }
-    .banner summary { min-height: 0; font-weight: 500; }
+    .banner summary { min-height: 0; font-weight: 500; gap: .75rem; }
     .banner.danger { color: var(--text); }
     .banner.danger > div > strong { color: var(--danger); }
     .link { min-height: 0; padding: 0; background: none; border: 0; color: inherit; text-decoration: underline; font-weight: 600; }

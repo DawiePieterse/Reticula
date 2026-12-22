@@ -225,11 +225,12 @@ export class LvNetworkPanel {
     const n = this.network();
     const results = new Map((n?.analysis?.feeders ?? []).map((f) => [f.feeder, f]));
     if (!n || !results.size) return [];
-    const phases = new Map((n.loads?.feeders ?? []).map((f) => [f.feeder, f.phases]));
     const connected = (id: string) => (n.loads ? n.loads.connections.filter((c) => c.feeder === id).length : null);
     return n.feeders.map((f, i) => {
-      const r = results.get(f.id);
-      return { id: f.id, colour: this.colour(i), customers: phases.has(f.id) ? connected(f.id) : null, dropPct: r?.maxDropPct ?? null, loadPct: r?.maxUtilisationPct ?? null, passes: r?.passes ?? true };
+      // A feeder nothing is connected to has no drop or loading to speak of; 0 % would read as a good result.
+      const idle = !!n.loads && !connected(f.id);
+      const r = idle ? undefined : results.get(f.id);
+      return { id: f.id, colour: this.colour(i), customers: n.loads ? connected(f.id) : null, dropPct: r?.maxDropPct ?? null, loadPct: r?.maxUtilisationPct ?? null, passes: r?.passes ?? true };
     });
   });
 

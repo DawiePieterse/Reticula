@@ -18,7 +18,7 @@ async function setup(online: boolean, engineer = true) {
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: ConnectivityService, useValue: { online: signal(online) } },
       { provide: AuthService, useValue: { isEngineer: () => engineer } },
-      { provide: FieldSync, useValue: { snapshot: signal(kept) } },
+      { provide: FieldSync, useValue: { snapshot: signal(kept), queued: signal(0) } },
     ],
   });
   const f = TestBed.createComponent(ProjectShell);
@@ -63,5 +63,18 @@ describe('ProjectShell', () => {
     expect(designState([run({ fitToSubmit: true, stale: 'The loads changed.' })])!.tone).toBe('todo');
     expect(designState([run({ failures: 2 })])).toMatchObject({ tone: 'bad', text: '2' });
     expect(designState([run({ current: false })])).toBeNull();
+  });
+});
+
+describe('ProjectShell refresh', () => {
+  it('reads the steps again when a screen reports a change', async () => {
+    const { http, settle } = await setup(true);
+    const answer = () => ['', '/layout-summary', '/field-progress', '/design-runs'].forEach((p) => http.expectOne(`/api/projects/p1${p}`).flush(p === '/design-runs' ? { runs: [], job: null } : {}));
+    answer();
+    await settle();
+    TestBed.inject(ProjectContext).changed();
+    await settle();
+    answer();
+    http.verify();
   });
 });

@@ -50,7 +50,7 @@ import { Assumption, AuditEntry, DesignApi, ReportSection, Revision, saveBlob } 
           </tr>
         </thead>
         <tbody>
-          @for (a of assumptions(); track a.id) {
+          @for (a of listed().slice(0, shownAssumptions()); track a.id) {
             <tr>
               <td>
                 {{ a.text }}<br /><span class="muted small">{{ a.code }}</span>
@@ -101,6 +101,11 @@ import { Assumption, AuditEntry, DesignApi, ReportSection, Revision, saveBlob } 
           }
         </tbody>
       </table>
+      @if (listed().length > shownAssumptions()) {
+        <button type="button" class="quiet" (click)="shownAssumptions.set(shownAssumptions() + 50)">
+          Show more ({{ listed().length - shownAssumptions() }} left)
+        </button>
+      }
     </section>
 
     <section class="card">
@@ -365,6 +370,11 @@ export class ReviewPanel {
   protected readonly editing = signal<string | null>(null);
   protected readonly exporting = signal(false);
   protected readonly busy = computed(() => !!this.job() && !isFinished(this.job()!.status));
+  /** Open ones first: they are what holds up the sign-off. */
+  protected readonly listed = computed(() =>
+    [...this.assumptions()].sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open')),
+  );
+  protected readonly shownAssumptions = signal(8);
   protected readonly open = computed(() => this.assumptions().filter((a) => a.status === 'open'));
   protected note = '';
   protected label = '';

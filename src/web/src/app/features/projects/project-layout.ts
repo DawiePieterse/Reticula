@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { toApiProblem } from '../../core/api-problem';
+import { ProjectContext } from '../../core/project-context';
 import { Icon } from '../../shared/icon';
 import { GeoJsonPolygon } from './geo';
 import {
@@ -196,6 +197,7 @@ export class ProjectLayout {
   readonly focus = output<string>();
 
   private readonly api = inject(LayoutApi);
+  private readonly shell = inject(ProjectContext);
 
   protected readonly types = ['house', 'shop', 'school', 'other'];
   protected readonly colours = BUILDING_COLOURS;
@@ -280,6 +282,7 @@ export class ProjectLayout {
   protected async commit(): Promise<void> {
     const r = await this.send(false);
     if (r?.committed) {
+      this.shell.changed();
       this.message.set(`Imported ${r.featureCount} ${this.kind()}.`);
       this.result.set(null);
       await this.reload(this.projectId());
