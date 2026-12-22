@@ -10,6 +10,8 @@ from reticula_calc.design.optimise import (
     OptimiseOptions,
     OptimiseRequest,
     SitingProblem,
+    _Search,
+    _Variant,
     brute_force_siting,
     optimise,
     solve_siting,
@@ -136,3 +138,16 @@ def test_optimise_endpoint(client):
     r = client.post("/calc/design/optimise", json=body)
     assert r.status_code == 200, r.text
     assert [o["objective"] for o in r.json()["options"]] == ["capex"]
+
+
+def test_a_sited_start_does_not_change_to_a_construction_the_siting_could_not_solve():
+    # One heavy street: the siting model finds sites for one construction only, and the search must not ask for the other's.
+    cands, loads, classes = layout()
+    search = _Search(OptimiseRequest(design=DesignRequest(rules=RULES, candidates=cands, loads=loads, classes=classes, connection_point=cp())),
+                     load_rules(RULES))
+    search.sited["underground"] = cands
+    v = _Variant(construction="underground", candidates="siting")
+    moves = [m for _, m in search.neighbours(v, search.design(v), ["overhead", "underground"])]
+    assert moves and not [m for m in moves if m.kind == "construction"]
+    marked = _Variant(construction="underground")
+    assert [m for _, m in search.neighbours(marked, search.design(marked), ["overhead", "underground"]) if m.kind == "construction"]

@@ -388,7 +388,8 @@ class _Search:
     def neighbours(self, v: _Variant, d: Design, allowed: list[Construction]) -> list[tuple[_Variant, Move]]:
         out: list[tuple[_Variant, Move]] = []
         for c in allowed:
-            if c != v.construction:
+            # The siting model may have found sites for one construction only; the other then has no set to start from.
+            if c != v.construction and (v.candidates != "siting" or c in self.sited):
                 out.append((v.model_copy(update={"construction": c, "ratings": (), "lv": (), "mv": None}),
                             Move(kind="construction", target="all", detail=f"{v.construction} to {c}")))
         sec = self.rules.data["transformers"]
