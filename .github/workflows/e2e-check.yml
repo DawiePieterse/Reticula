@@ -32,6 +32,15 @@ jobs:
           (cd src/web && nohup npm start > /tmp/web.log 2>&1 &)
           for u in http://localhost:8001/health http://localhost:5000/api/system/health http://localhost:4200/; do for i in $(seq 90); do curl -sf -o /dev/null $u && break; sleep 2; done; echo "up $u"; done
           python -u e2e/run.py || { r=$?; echo "--- api"; grep -iE "fail|error|exception" /tmp/api.log | tail -30; echo "--- calc"; tail -15 /tmp/calc.log; exit $r; }
-      - uses: actions/upload-artifact@v4
+      - name: Screenshots
         if: always()
-        with: { name: shots, path: e2e/out }
+        run: |
+          pip -q install pillow
+          python - <<'P'
+          import base64,glob,io
+          from PIL import Image
+          for f in sorted(glob.glob('e2e/out/*.jpg')):
+              i=Image.open(f); i=i.resize((1100,int(i.height*1100/i.width)),Image.LANCZOS); b=io.BytesIO(); i.save(b,'WEBP',quality=62)
+              d=base64.b64encode(b.getvalue()).decode(); n=f.split('/')[-1][:-4]
+              for k in range(0,len(d),4000): print(f'@@{n}@@{d[k:k+4000]}')
+          P
