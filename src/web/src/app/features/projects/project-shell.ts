@@ -152,6 +152,9 @@ export class ProjectShell {
     effect(() => {
       const id = this.id();
       const online = this.connectivity.online();
+      this.context.changes();
+      // Queued field work reaching the server changes the counts too.
+      if (this.sync.queued()) return;
       untracked(() => void this.load(id, online));
     });
     // Offline, the name comes from the project data kept on the tablet.

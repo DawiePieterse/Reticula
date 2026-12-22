@@ -12,6 +12,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { toApiProblem } from '../../core/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
+import { ProjectContext } from '../../core/project-context';
 import { Job, JobsService, isFinished } from '../../core/jobs/jobs.service';
 import { Icon, IconName } from '../../shared/icon';
 import { JobProgress } from '../../shared/job-progress';
@@ -121,7 +122,7 @@ type View = 'map' | 'single-line' | 'profile' | 'tables';
       @if (problem()) {
         <p class="error" role="alert">{{ problem() }}</p>
       }
-      <app-job-progress [job]="job()" />
+      <app-job-progress [job]="job()" [untilDone]="true" />
       @if (detail()?.run?.stale; as stale) {
         <div class="banner warn">
           <span>Out of date: {{ stale }}</span>
@@ -221,6 +222,7 @@ export class DesignPage {
   protected readonly canEdit = inject(AuthService).isEngineer;
 
   private readonly layout = inject(LayoutApi);
+  private readonly shell = inject(ProjectContext);
 
   protected readonly tabs: { key: Tab; label: string }[] = [
     { key: 'summary', label: 'Summary' },
@@ -377,6 +379,7 @@ export class DesignPage {
       next: (j) => this.job.set(j),
       complete: () => {
         const runId = (this.job()?.result as { runId?: string } | undefined)?.runId;
+        this.shell.changed();
         void this.load(this.id(), runId);
         if (runId) this.tab.set('summary');
       },
@@ -388,6 +391,7 @@ export class DesignPage {
   protected async adopt(run: DesignRun, objective: Objective): Promise<void> {
     try {
       const adopted = await firstValueFrom(this.api.adopt(this.id(), run.id, objective));
+      this.shell.changed();
       await this.load(this.id(), adopted.id);
     } catch (e) {
       this.problem.set(toApiProblem(e).message);

@@ -22,24 +22,25 @@ import { Assumption, FieldApi, LoadPoint, LoadSchedule } from './field.api';
     @if (schedule(); as s) {
       @if (s.totals; as t) {
         <div class="figures" role="group" aria-label="Totals">
-          <div class="grand"><span class="k">Total after diversity</span><span class="v">{{ t.totalKva | number: '1.0-2' }} kVA</span><span class="n">{{ t.formula }}</span></div>
+          <div class="grand"><span class="k">Total after diversity</span><span class="v">{{ t.totalKva | number: '1.0-2' }} kVA</span><span class="n">{{ t.residentialCount + t.specialCount }} loads</span></div>
           <div><span class="k">Residential</span><span class="v">{{ t.residentialKva | number: '1.0-2' }} kVA</span><span class="n">{{ t.residentialCount }} loads, factor {{ t.diversityFactor | number: '1.0-3' }}</span></div>
           <div><span class="k">Special</span><span class="v">{{ t.specialKva | number: '1.0-2' }} kVA</span><span class="n">{{ t.specialCount }} loads</span></div>
           <div><span class="k">Confirmed</span><span class="v">{{ confirmed() }}<small> of {{ s.rows.length }}</small></span><span class="n"><span class="meter"><span [style.width.%]="s.rows.length ? (confirmed() * 100) / s.rows.length : 0"></span></span></span></div>
         </div>
       }
       <p class="muted small">Rules {{ s.rulesRef }} ({{ s.rulesHash || '—' }}), generated {{ s.generatedAt | date: 'd MMM y, HH:mm' }}. Every value is an estimate until it is confirmed.</p>
+      @if (s.totals; as t) { <details class="formula small"><summary>How the total is worked out</summary><p class="muted">{{ t.formula }}</p></details> }
     }
 
     <section class="assumptions">
       <div class="page-head">
-        <h3>Assumptions</h3>
+        <h3>Assumptions @if (open()) { <span class="badge warn">{{ open() }} open</span> }</h3>
         <label class="inline"><input type="checkbox" [ngModel]="showCleared()" (ngModelChange)="showCleared.set($event); reload()" name="cleared" /> Show cleared</label>
       </div>
       <p class="muted">Every open item must be cleared before sign-off.</p>
       @if (assumptions().length) {
         <ul class="register">
-          @for (a of assumptions(); track a.id) {
+          @for (a of assumptions().slice(0, shownAssumptions()); track a.id) {
             <li [class.cleared]="a.status === 'cleared'">
               <div>
                 {{ a.text }} <span class="code">{{ a.code }}</span>
@@ -54,6 +55,9 @@ import { Assumption, FieldApi, LoadPoint, LoadSchedule } from './field.api';
             </li>
           }
         </ul>
+        @if (assumptions().length > shownAssumptions()) {
+          <button type="button" class="quiet" (click)="shownAssumptions.set(shownAssumptions() + 50)">Show more ({{ assumptions().length - shownAssumptions() }} left)</button>
+        }
       } @else {
         <p class="ok">No open assumptions.</p>
       }
@@ -122,6 +126,9 @@ import { Assumption, FieldApi, LoadPoint, LoadSchedule } from './field.api';
     .assumptions .page-head { margin: 0; }
     .register { list-style: none; padding: 0; margin: 0; }
     .register li { display: flex; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .5rem 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+    .register li > div:first-child { flex: 1 1 18rem; min-width: 0; }
+    .formula summary { min-height: 36px; font-weight: 500; justify-content: flex-start; }
+    .formula summary::after { margin-left: .6rem; }
     .register li.cleared { opacity: .7; }
     .code { color: var(--muted); font-size: .85rem; }
     .clear { display: flex; gap: .4rem; }
@@ -145,6 +152,9 @@ export class LoadsPage {
   protected readonly problem = signal<string | null>(null);
   private readonly notes = signal<Record<string, string>>({});
 
+  /** A few at a time: a township can have hundreds, and the schedule below must stay in reach. */
+  protected readonly shownAssumptions = signal(4);
+  protected readonly open = computed(() => this.assumptions().filter((a) => a.status === 'open').length);
   protected readonly filters = [{ key: 'all', label: 'All' }, { key: 'estimated', label: 'To confirm' }, { key: 'missing', label: 'No load' }] as const;
   protected readonly filter = signal<'all' | 'estimated' | 'missing'>('all');
   protected readonly find = signal('');

@@ -24,7 +24,7 @@ export interface FeederRow {
           @if (f.dropPct !== null) {
             <span class="val" [class.bad]="f.dropPct > limitPct()">{{ f.dropPct | number: '1.1-1' }} %</span>
             <span class="gauge" [class]="tone(f.dropPct, limitPct())"><span [style.width.%]="share(f.dropPct, limitPct())"></span><i [style.left.%]="tick"></i></span>
-          }
+          } @else { <span class="val muted">None connected</span> }
         </span>
         <span class="measure">
           @if (f.loadPct !== null) {
