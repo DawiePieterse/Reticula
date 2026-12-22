@@ -1,0 +1,37 @@
+name: Temporary end-to-end check
+on: { push: { branches: [claude/e2e-check] } }
+permissions: { contents: read }
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env: { POSTGRES_USER: reticula, POSTGRES_PASSWORD: reticula, POSTGRES_DB: reticula }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U reticula" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - run: uv sync --frozen
+        working-directory: src/calc
+      - run: npm ci
+        working-directory: src/web
+      - run: dotnet build src/api/Reticula.Api
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Run the stack and the check
+        run: |
+          (cd src/calc && nohup uv run --no-sync reticula-calc > /tmp/calc.log 2>&1 &)
+          (ASPNETCORE_ENVIRONMENT=Development nohup dotnet run --no-build --project src/api/Reticula.Api --urls http://localhost:5000 > /tmp/api.log 2>&1 &)
+          (cd src/web && nohup npm start > /tmp/web.log 2>&1 &)
+          for u in http://localhost:8001/health http://localhost:5000/api/system/health http://localhost:4200/; do for i in $(seq 90); do curl -sf -o /dev/null $u && break; sleep 2; done; echo "up $u"; done
+          python -u e2e/run.py || { r=$?; echo "--- api"; grep -iE "fail|error|exception" /tmp/api.log | tail -30; echo "--- calc"; tail -15 /tmp/calc.log; exit $r; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: e2e/out }
