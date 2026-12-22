@@ -1,1 +1,241 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+  Reticula design system. One set of tokens, a few shared controls.
+  Built for a tablet in the sun first: large targets, high contrast, no thin grey text for anything that matters.
+  Ink and paper, like the drawings it makes; red and green belong to MV and LV, so the interface itself stays blue.
+*/
+@font-face {
+  font-family: 'IBM Plex Sans'; font-weight: 100 700; font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IBM Plex Sans'; font-weight: 100 700; font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+2C60-2C7F;
+}
+
+:root {
+  --bg: #e9edf0;
+  --surface: #ffffff;
+  --surface-2: #f4f6f8;
+  --fill: #e3e8ec;
+  --text: #14212b;
+  --muted: #55636e;
+  --border: #cfd7dd;
+  --accent: #1259b8;
+  --accent-strong: #0d4794;
+  --accent-soft: #e4edf9;
+  --accent-text: #ffffff;
+  --danger: #c22a20;
+  --danger-bg: #fdebe9;
+  --ok: #1a7a3a;
+  --ok-bg: #e3f4e8;
+  --warn: #925000;
+  --warn-bg: #fff1d6;
+  /* The bar and the step rail: ink in both themes. */
+  --ink: #14212b;
+  --ink-2: #22333f;
+  --ink-text: #ffffff;
+  --ink-muted: #a9b8c3;
+  /* Charts: a quiet line, the track behind a bar, and the grid. */
+  --plot: #257de0;
+  --plot-quiet: #b3bfc8;
+  --track: #dfe5ea;
+  --grid: #e3e8ec;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow: 0 0 0 1px var(--border);
+  --shadow-float: 0 0 0 1px rgb(20 33 43 / .1), 0 4px 14px rgb(20 33 43 / .18);
+  --target: 44px;
+  --font-size: 16px;
+  --bar: 52px;
+  color-scheme: light dark;
+}
+
+/* Fingers, not pointers: everything a little bigger. */
+@media (pointer: coarse) {
+  :root { --target: 50px; --font-size: 17px; --bar: 56px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d151b;
+    --surface: #17222b;
+    --surface-2: #1e2b35;
+    --fill: #2a3944;
+    --text: #edf2f5;
+    --muted: #a3b1bb;
+    --border: #33434f;
+    --accent: #62a5f2;
+    --accent-strong: #84b9f5;
+    --accent-soft: #1b3450;
+    --accent-text: #0d151b;
+    --danger: #ff8077;
+    --danger-bg: #43211f;
+    --ok: #62cf83;
+    --ok-bg: #18382a;
+    --warn: #f5b54a;
+    --warn-bg: #3b2e15;
+    --ink: #0a1116;
+    --ink-2: #22333f;
+    --plot: #338ced;
+    --plot-quiet: #52636f;
+    --track: #2a3944;
+    --grid: #283640;
+    --shadow-float: 0 0 0 1px rgb(255 255 255 / .1), 0 4px 14px rgb(0 0 0 / .5);
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: var(--font-size); line-height: 1.4;
+  background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, h4 { letter-spacing: -0.01em; line-height: 1.2; }
+h2 { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 600; }
+h3 { margin: 0 0 .6rem; font-size: 1.125rem; font-weight: 600; }
+h4 { margin: 0 0 .5rem; font-size: 1rem; font-weight: 600; }
+p { margin: .5rem 0; }
+
+/* ---- Controls ---- */
+button, .button, input, select, textarea {
+  font: inherit; color: var(--text);
+  min-height: var(--target);
+  border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: .55rem 1rem; background: var(--surface);
+}
+input, select, textarea { background: var(--surface); width: 100%; border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, .button:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent);
+}
+textarea { min-height: calc(var(--target) * 1.5); resize: vertical; }
+input[type='checkbox'], input[type='radio'] { width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; accent-color: var(--accent); }
+input[type='file'] { padding: .4rem; }
+
+button, .button {
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  font-weight: 550; background: var(--fill); border-color: transparent;
+  transition: background .12s ease, transform .06s ease;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+button:hover, .button:hover { text-decoration: none; filter: brightness(.97); }
+button:active, .button:active { transform: scale(.985); }
+button.primary, .button.primary { background: var(--accent); color: var(--accent-text); }
+button.primary:hover, .button.primary:hover { background: var(--accent-strong); filter: none; }
+button.danger, .button.danger { background: var(--danger-bg); color: var(--danger); }
+button.quiet, .button.quiet { background: transparent; color: var(--accent); }
+button.big, .button.big { min-height: calc(var(--target) + 8px); font-size: 1.1rem; width: 100%; }
+button.on { background: var(--accent); color: var(--accent-text); }
+button:disabled, .button[aria-disabled='true'] { opacity: .45; cursor: default; transform: none; }
+
+/* Segmented control: one choice from a few, as a pill row. */
+.seg {
+  display: inline-flex; overflow-x: auto; scrollbar-width: none; gap: 2px; padding: 3px; border-radius: var(--radius-sm); background: var(--fill); max-width: 100%;
+}
+.seg button { background: transparent; border: 0; min-height: calc(var(--target) - 8px); padding: .35rem .75rem; border-radius: 4px; color: var(--text); white-space: nowrap; }
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+
+/* ---- Surfaces ---- */
+.card {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.1rem 1.25rem; margin-bottom: 1rem;
+}
+.banner { border-radius: var(--radius-sm); padding: .75rem 1rem; margin: .75rem 0; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
+.banner.warn { background: var(--warn-bg); color: var(--text); }
+.banner.ok { background: var(--ok-bg); color: var(--ok); }
+.banner.danger { background: var(--danger-bg); color: var(--danger); }
+
+.badge { display: inline-flex; align-items: center; font-size: .85rem; font-weight: 600; padding: .2rem .65rem; border-radius: 999px; background: var(--fill); color: var(--text); white-space: nowrap; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.danger { background: var(--danger-bg); color: var(--danger); }
+.badge.accent { background: var(--accent-soft); color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .5rem 0; }
+.chips li, .chip { display: inline-flex; align-items: center; gap: .35rem; border-radius: 999px; padding: .35rem .85rem; background: var(--surface-2); border: 1px solid var(--border); font-size: .95rem; }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.meter { height: .6rem; background: var(--fill); border-radius: 999px; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ok); border-radius: 999px; transition: width .3s ease; }
+
+/* ---- Forms ---- */
+form label, form .field, .form label { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .9rem; font-weight: 550; }
+form label > span.muted, .form label > span.muted { font-weight: 400; }
+label.inline { flex-direction: row; align-items: center; gap: .6rem; font-weight: 500; }
+.field-error, .error { color: var(--danger); font-weight: 500; }
+.muted { color: var(--muted); }
+.warn { color: var(--danger); }
+.ok { color: var(--ok); }
+.actions, .row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.page-head h2, .page-head h3 { margin: 0; }
+
+/* ---- Tables ---- */
+table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+th, td { text-align: left; padding: .7rem .9rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: .875rem; font-weight: 550; color: var(--muted); background: var(--surface-2); }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Shared swatch for building and feeder colours. */
+.swatch { display: inline-block; width: .8rem; height: .8rem; border-radius: 3px; margin-right: .4rem; vertical-align: middle; }
+
+details > summary { cursor: pointer; font-weight: 600; min-height: var(--target); display: flex; align-items: center; }
+details > summary::after { content: ''; width: 8px; height: 8px; margin: 0 .35rem 0 auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); flex: 0 0 auto; }
+details[open] > summary::after { transform: rotate(225deg); }
+pre { background: var(--surface-2); border-radius: var(--radius-sm); padding: .75rem; overflow: auto; font-size: .9rem; }
+
+/* ---- Screens inside a project (project-shell) ---- */
+
+/* The map fills the screen and the work happens in a panel beside it, or below it on a narrow screen. Each scrolls on its own. */
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 440px); height: 100%; min-height: 0; }
+.workspace > .stage { position: relative; min-width: 0; min-height: 0; background: var(--bg); }
+.workspace > .panel { min-width: 0; min-height: 0; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--border); padding: 1rem 1.1rem 2rem; }
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(260px, 46%) minmax(0, 1fr); }
+  .workspace > .panel { border-left: 0; border-top: 1px solid var(--border); }
+}
+
+/* A screen that is read rather than drawn on. */
+.page { max-width: 82rem; margin: 0 auto; padding: 1.25rem; }
+
+/* A panel is one surface: its sections are ruled off, not boxed. */
+.panel section, .panel .card { background: none; box-shadow: none; border-radius: 0; padding: 0; margin: 0 0 1.25rem; }
+.panel section + section, .panel .ruled { border-top: 1px solid var(--border); padding-top: 1.1rem; }
+.panel table { box-shadow: none; border-radius: 0; font-size: .95rem; }
+.panel th, .panel td { padding: .5rem .5rem; }
+.panel th:first-child, .panel td:first-child { padding-left: .25rem; }
+
+/* Figures that sum a screen up. */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; margin: .75rem 0; }
+.figures > div { background: var(--surface); padding: .6rem .75rem; display: flex; flex-direction: column; min-width: 0; }
+.figures .k { font-size: .85rem; color: var(--muted); }
+.figures .v { font-size: 1.3rem; font-weight: 600; line-height: 1.25; }
+.figures .v small { font-size: .85rem; font-weight: 500; color: var(--muted); }
+.figures .n { font-size: .85rem; color: var(--muted); }
+
+/* A measured value against its limit; the tick is the limit. */
+.gauge { position: relative; height: 8px; background: var(--track); border-radius: 4px; }
+.gauge > span { position: absolute; inset: 0 auto 0 0; background: var(--plot); border-radius: 4px; max-width: 100%; }
+.gauge.near > span { background: #c98500; }
+.gauge.over > span { background: var(--danger); }
+.gauge > i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); }
+
+.small { font-size: .875rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* MapLibre's own controls are not our buttons: keep their sizes. */
+.maplibregl-ctrl button { padding: 0; border-radius: 0; }
+.maplibregl-ctrl-group { background: var(--surface); box-shadow: var(--shadow-float) !important; }
+.maplibregl-ctrl-group button { width: 40px; height: 40px; min-height: 40px; }
+.maplibregl-ctrl-attrib > summary { min-height: 0; display: block; }
+.maplibregl-ctrl-attrib > summary::after { display: none; }
+.maplibregl-ctrl-attrib { color: #14212b; }
+@media (prefers-color-scheme: dark) { .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); } }
+@media (max-width: 700px) { .maplibregl-ctrl-scale { display: none; } }
