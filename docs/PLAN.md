@@ -238,3 +238,4 @@ Automated by `.github/workflows/release.yml` (plan 7.6). Ticked items passed loc
 - [ ] As-built redlines; read-only review link
 - [ ] Public lighting (SANS 10098); staged development; MV switching and reliability; existing network upgrades
 - [ ] Rules change log; "why this size/route" assistant query
+- [ ] Mini-grids: screening many sites and reviewing submitted designs (proposed plan in docs/mini-grids.md, not yet decided)
