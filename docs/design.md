@@ -1,6 +1,6 @@
 # Design, documents and sign-off
 
-From the field's marked routes, sites and loads to a signed submission. Open the project's design page from the project screen's **Design** button (`/projects/:id/design`). Engineers run designs, generate documents and sign off. Inspectors can view the design and its documents.
+From the field's marked routes, sites and loads to a signed submission. Open the project's **Design** step (`/projects/:id/design`). It shows the design as a map, a single-line diagram, a voltage profile or schedules, with its summary, checks, runs and supply in the panel beside it. Tap an element on the map to read it, or tap a check, feeder or transformer to find it on the map. Engineers run designs, generate documents and sign off. Inspectors can view the design and its documents.
 
 ## Connection point
 
@@ -28,7 +28,7 @@ The search never prefers a design that leaves loads or transformers unsupplied, 
 
 ## Documents
 
-The **Documents** tab generates the whole set from the current design in one job. Each document is numbered and stamped (project, revision, design date, rules version and hash, rate date, inputs hash):
+The **Documents** step generates the whole set from the current design in one job. Each document is numbered and stamped (project, revision, design date, rules version and hash, rate date, inputs hash):
 
 | Document | Format |
 |---|---|
@@ -54,4 +54,4 @@ DWG output, authority title-block templates and the authority's own CAD symbol l
 
 ## Design assistant
 
-When the server turns it on (`Assistant:Enabled` with an API key, ADR 0014), the **Assistant** tab answers questions about the design from its stored results and traceability records. It can propose run parameters or draft a report section. A proposal does nothing until you accept it, and a drafted section still needs your approval. The assistant cannot change the connection point, rates, rules, loads, assumptions, revisions or sign-off.
+When the server turns it on (`Assistant:Enabled` with an API key, ADR 0014), the **Assistant** step answers questions about the design from its stored results and traceability records. It can propose run parameters or draft a report section. A proposal does nothing until you accept it, and a drafted section still needs your approval. The assistant cannot change the connection point, rates, rules, loads, assumptions, revisions or sign-off.

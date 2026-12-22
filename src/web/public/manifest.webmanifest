@@ -1,6 +1,9 @@
 {
-  "name": "reticula-web",
-  "short_name": "reticula-web",
+  "name": "Reticula",
+  "short_name": "Reticula",
+  "description": "Electrical reticulation design for South African residential areas",
+  "theme_color": "#14212b",
+  "background_color": "#14212b",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

@@ -13,7 +13,8 @@
           "/manifest.webmanifest",
           "/*.css",
           "/*.js",
-          "/maplibre/*.mjs"
+          "/maplibre/*.mjs",
+          "/fonts/*.woff2"
         ]
       }
     },

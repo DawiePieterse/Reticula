@@ -1,112 +1,103 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem, toApiProblem } from '../../core/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
 import { AreaMap } from './area-map';
-import { LvLayers } from './lv-network.api';
-import { LvNetworkPanel } from './lv-network-panel';
 import { LayoutLayers, ProjectLayout } from './project-layout';
 import { GeoJsonPolygon } from './geo';
 import { ProjectsApi } from './projects.api';
 
 @Component({
   selector: 'app-project-edit',
-  imports: [ReactiveFormsModule, RouterLink, AreaMap, ProjectLayout, LvNetworkPanel],
+  imports: [ReactiveFormsModule, AreaMap, ProjectLayout],
+  host: { class: 'workspace' },
   template: `
-    <div class="page-head">
-      <h2>{{ isNew() ? 'New project' : form.controls.name.value || 'Project' }}</h2>
-      <div class="row">
-        @if (id(); as projectId) {
-          <a class="button primary" [routerLink]="['/projects', projectId, 'field']"
-            >Field inspection</a
-          >
-          <a class="button" [routerLink]="['/projects', projectId, 'loads']">Loads</a>
-          <a class="button" [routerLink]="['/projects', projectId, 'design']">Design</a>
-        }
-        <a routerLink="/projects">Back to projects</a>
-      </div>
+    <div class="stage">
+      <app-area-map
+        [area]="area()"
+        [editable]="canEdit()"
+        (areaChange)="setArea($event)"
+        [stands]="layers().stands"
+        [buildings]="layers().buildings"
+        [preview]="layers().preview"
+        [roads]="layers().roads"
+        [contours]="layers().contours"
+        [network]="layers().network"
+        [focusId]="focusId()"
+        (featureClick)="focusId.set($event)"
+      />
     </div>
+    <aside class="panel">
+      <h2>{{ isNew() ? 'New project' : 'Layout' }}</h2>
+      @if (isNew()) {
+        <p class="muted">Name the project, choose the authority whose rules it follows, and draw its area on the map.</p>
+      }
 
-    @if (conflict()) {
-      <div class="banner warn" role="alert">
-        <p>
-          This project was changed elsewhere since you opened it. Your changes were not saved and
-          are still shown below.
-        </p>
-        <button type="button" (click)="reloadLatest()">Discard mine and load the latest</button>
-      </div>
-    }
-    @if (problem(); as p) {
-      <p class="error" role="alert">{{ p.message }}</p>
-    }
-
-    <form class="card" [formGroup]="form" (ngSubmit)="save()">
-      <label>
-        Name
-        <input formControlName="name" autocomplete="off" />
-        @for (e of fieldErrors('name'); track e) {
-          <span class="field-error">{{ e }}</span>
-        }
-      </label>
-
-      <label>
-        Rules file
-        <select formControlName="rulesRef">
-          <option value="" disabled>Choose authority rules</option>
-          @for (r of rules(); track r) {
-            <option [value]="r">{{ r }}</option>
-          }
-        </select>
-        @for (e of fieldErrors('rulesRef'); track e) {
-          <span class="field-error">{{ e }}</span>
-        }
-      </label>
-
-      <div class="field">
-        <span>Area</span>
-        <app-area-map
-          [area]="area()"
-          [editable]="canEdit()"
-          (areaChange)="area.set($event)"
-          [stands]="layers().stands"
-          [buildings]="layers().buildings"
-          [preview]="layers().preview"
-          [roads]="layers().roads"
-          [contours]="layers().contours"
-          [network]="layers().network"
-          [lv]="lv()"
-          [focusId]="focusId()"
-          (featureClick)="focusId.set($event)"
-        />
-        @for (e of fieldErrors('area'); track e) {
-          <span class="field-error">{{ e }}</span>
-        }
-      </div>
-
-      @if (canEdit()) {
-        <div class="actions">
-          <button type="submit" class="primary" [disabled]="saving() || form.invalid || !area()">
-            {{ saving() ? 'Saving…' : 'Save' }}
-          </button>
+      @if (conflict()) {
+        <div class="banner warn" role="alert">
+          <p>
+            This project was changed elsewhere since you opened it. Your changes were not saved and
+            are still shown below.
+          </p>
+          <button type="button" (click)="reloadLatest()">Discard mine and load the latest</button>
         </div>
       }
-    </form>
+      @if (problem(); as p) {
+        <p class="error" role="alert">{{ p.message }}</p>
+      }
 
-    @if (id(); as projectId) {
-      <app-project-layout
-        [projectId]="projectId"
-        [canEdit]="canEdit()"
-        (layersChange)="layers.set($event)"
-        (focus)="focusId.set($event)"
-      />
-      <app-lv-network
-        [projectId]="projectId"
-        [canEdit]="canEdit()"
-        (layersChange)="lv.set($event)"
-      />
-    }
+      @if (id(); as projectId) {
+        <app-project-layout
+          [projectId]="projectId"
+          [canEdit]="canEdit()"
+          (layersChange)="layers.set($event)"
+          (focus)="focusId.set($event)"
+        />
+      }
+
+      <details class="ruled" [open]="detailsOpen()" (toggle)="opened.set($any($event.target).open)">
+        <summary>Name, rules and area</summary>
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <label>
+            Name
+            <input formControlName="name" autocomplete="off" />
+            @for (e of fieldErrors('name'); track e) {
+              <span class="field-error">{{ e }}</span>
+            }
+          </label>
+
+          <label>
+            Rules file
+            <select formControlName="rulesRef">
+              <option value="" disabled>Choose authority rules</option>
+              @for (r of rules(); track r) {
+                <option [value]="r">{{ r }}</option>
+              }
+            </select>
+            @for (e of fieldErrors('rulesRef'); track e) {
+              <span class="field-error">{{ e }}</span>
+            }
+          </label>
+
+          <p class="muted">
+            {{ area() ? (areaChanged() ? 'The area on the map is new. Save to keep it.' : 'The area is the dashed outline on the map.') : 'No area drawn yet. Use Draw area on the map.' }}
+          </p>
+          @for (e of fieldErrors('area'); track e) {
+            <p class="field-error">{{ e }}</p>
+          }
+
+          @if (canEdit()) {
+            <div class="actions">
+              <button type="submit" class="primary" [disabled]="saving() || form.invalid || !area()">
+                {{ saving() ? 'Saving…' : isNew() ? 'Create project' : 'Save' }}
+              </button>
+            </div>
+          }
+        </form>
+      </details>
+    </aside>
   `,
 })
 export class ProjectEdit {
@@ -139,7 +130,10 @@ export class ProjectEdit {
     network: null,
   });
   protected readonly focusId = signal<string | null>(null);
-  protected readonly lv = signal<LvLayers | null>(null);
+  /** The outline was redrawn and is not saved yet. */
+  protected readonly areaChanged = signal(false);
+  protected readonly opened = signal(false);
+  protected readonly detailsOpen = computed(() => this.opened() || this.isNew() || this.areaChanged() || this.conflict() || !!this.problem());
   private version: number | undefined;
 
   constructor() {
@@ -156,6 +150,11 @@ export class ProjectEdit {
     });
   }
 
+  protected setArea(a: GeoJsonPolygon | null): void {
+    this.area.set(a);
+    this.areaChanged.set(true);
+  }
+
   protected fieldErrors(field: string): string[] {
     return this.problem()?.fieldErrors[field] ?? [];
   }
@@ -170,6 +169,7 @@ export class ProjectEdit {
       const id = this.id();
       const saved = await firstValueFrom(id ? this.api.update(id, body) : this.api.create(body));
       this.version = saved.version;
+      this.areaChanged.set(false);
       if (!id) await this.router.navigate(['/projects', saved.id]);
     } catch (e) {
       const p = toApiProblem(e);
@@ -190,6 +190,7 @@ export class ProjectEdit {
       const p = await firstValueFrom(this.api.get(id));
       this.form.patchValue({ name: p.name, rulesRef: p.rulesRef });
       this.area.set(p.area);
+      this.areaChanged.set(false);
       this.version = p.version;
       this.conflict.set(false);
       this.problem.set(null);

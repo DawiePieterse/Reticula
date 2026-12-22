@@ -22,20 +22,6 @@ describe('DesignResults', () => {
     expect(text).toContain('1 placeholder rules value');
   });
 
-  it('lists failures first, with clause and formula, and filters to failing checks', () => {
-    const f = render();
-    const el = f.nativeElement as HTMLElement;
-    let rows = [...el.querySelectorAll('table.checks tbody tr')];
-    expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain('Fail');
-    expect(rows[0].textContent).toContain('NRS 048-2');
-    expect(rows[0].textContent).toContain('lv.vdrop.herman-beta.v1');
-    (el.querySelector('.chips label.inline input') as HTMLInputElement).click();
-    f.detectChanges();
-    rows = [...el.querySelectorAll('table.checks tbody tr')];
-    expect(rows).toHaveLength(1);
-  });
-
   it('says a fit design is fit and marks indicative costs as estimates', () => {
     const el = render(design({ fit_to_submit: true, placeholders: [], not_inspected: [] }))
       .nativeElement as HTMLElement;

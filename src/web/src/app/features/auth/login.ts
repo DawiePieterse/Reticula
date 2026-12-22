@@ -2,14 +2,17 @@ import { Component, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { toApiProblem } from '../../core/api-problem';
+import { BrandMark } from '../../shared/brand';
 import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BrandMark],
   template: `
     <form class="login card" [formGroup]="form" (ngSubmit)="submit()">
-      <h2>Sign in</h2>
+      <app-brand-mark [size]="52" />
+      <h2>Sign in to Reticula</h2>
+      <p class="muted">Electrical reticulation design, from site inspection to submission.</p>
       <label>Email <input type="email" formControlName="email" autocomplete="username" /></label>
       <label>Password <input type="password" formControlName="password" autocomplete="current-password" /></label>
       @if (error()) {
@@ -18,7 +21,7 @@ import { AuthService } from '../../core/auth/auth.service';
       <button type="submit" class="primary" [disabled]="form.invalid || busy()">{{ busy() ? 'Signing in…' : 'Sign in' }}</button>
     </form>
   `,
-  styles: `.login { max-width: 24rem; margin: 10vh auto; } .login button { width: 100%; }`,
+  styles: `.login { max-width: 25rem; margin: 9vh auto; padding: 1.75rem; } h2 { margin: .75rem 0 .25rem; } p { margin: 0 0 1.25rem; } .login button { width: 100%; }`,
 })
 export class Login {
   readonly returnUrl = input<string>();

@@ -145,7 +145,7 @@ export function design(over: Partial<Design> = {}): Design {
     transformers: {
       transformers: [
         {
-          id: 'TX1',
+          id: 'N1',
           label: 'TX1',
           candidate_id: 'c1',
           coordinates: [28.1, -25.52],

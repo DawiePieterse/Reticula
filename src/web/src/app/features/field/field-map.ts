@@ -2,7 +2,8 @@ import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, in
 import type { FeatureCollection as GjCollection } from 'geojson';
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent } from 'maplibre-gl';
 import { Position, bounds, emptyCollection, positionsOf, withIdProperty } from '../projects/geo';
-import { MapLegend } from '../../shared/map-legend';
+import { MapKey } from '../../shared/map-key';
+import { Backdrop, LABEL_FONT, byZoom, setBackdrop } from '../../shared/map-style';
 import { CANDIDATE_ICON, FIELD_LEGEND, NETWORK_ICON, lineColour, lineDash, registerSymbols } from '../../shared/symbols';
 import { AnyGeometry, BUILDING_COLOURS, FeatureCollection, flagIncomplete } from '../projects/layout.api';
 import { GpsFix } from './field.api';
@@ -18,10 +19,10 @@ type Coll = FeatureCollection<unknown, AnyGeometry> | null;
 /** Field map: tap a building or candidate to select it, tap to place, or tap out a route. */
 @Component({
   selector: 'app-field-map',
-  imports: [MapLegend],
+  imports: [MapKey],
   template: `
     <div class="map" #mapEl [class.placing]="mode() !== 'select'"></div>
-    <app-map-legend [items]="legend" [proposed]="true" />
+    <app-map-key [items]="legend" [proposed]="true" [hasBackdrop]="!pack()" [(backdrop)]="backdrop" />
     @if (mode() === 'route') {
       <div class="route-tools">
         <span>{{ draft().length }} points</span>
@@ -35,7 +36,7 @@ type Coll = FeatureCollection<unknown, AnyGeometry> | null;
     .map { position: absolute; inset: 0; }
     .placing { outline: 3px solid var(--accent); outline-offset: -3px; }
     .route-tools {
-      position: absolute; left: .75rem; bottom: 2rem; display: flex; gap: .5rem; align-items: center;
+      position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--tools, 0px) + 1.25rem); z-index: 2; white-space: nowrap; display: flex; gap: .5rem; align-items: center;
       background: var(--surface); padding: .5rem .75rem; border-radius: var(--radius); box-shadow: var(--shadow-float); font-weight: 600;
     }
   `,
@@ -59,6 +60,7 @@ export class FieldMap implements OnDestroy {
 
   protected readonly draft = signal<Position[]>([]);
   protected readonly legend = FIELD_LEGEND;
+  protected readonly backdrop = signal<Backdrop>('quiet');
   private readonly mapEl = viewChild.required<ElementRef<HTMLDivElement>>('mapEl');
   private map: MlMap | null = null;
   private fitted = false;
@@ -106,6 +108,10 @@ export class FieldMap implements OnDestroy {
       if (this.mode() !== 'route') untracked(() => this.draft.set([]));
     });
     effect(() => {
+      const b = this.backdrop();
+      if (this.map?.getLayer('stands-line')) setBackdrop(this.map, b);
+    });
+    effect(() => {
       const pack = this.pack();
       untracked(() => void this.showBasemap(pack));
     });
@@ -115,20 +121,22 @@ export class FieldMap implements OnDestroy {
       setWorkerUrl(new URL(WORKER_PATH, document.baseURI).href);
       const pack = this.pack();
       this.shownPack = pack?.packId ?? null;
-      const map = new Map({ container: this.mapEl().nativeElement, style: await basemapStyle(pack), center: [25, -29], zoom: 5 });
+      const map = new Map({ container: this.mapEl().nativeElement, style: await basemapStyle(pack), center: [25, -29], zoom: 4.6, attributionControl: { compact: true } });
       map.addControl(new NavigationControl(), 'top-right');
       // Each basemap change brings a new style; the project layers are added again on top of it.
       map.on('style.load', async () => {
         for (const s of SOURCES) map.addSource(s, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
         await registerSymbols(map);
         if (!map.getSource('stands')) return; // the style changed again while the icons were drawn; the next style.load adds the layers
-        map.addLayer({ id: 'stands-line', type: 'line', source: 'stands', paint: { 'line-color': '#6e7781', 'line-width': 1 } });
+        setBackdrop(map, this.backdrop());
+        map.addLayer({ id: 'stands-fill', type: 'fill', source: 'stands', minzoom: 14, paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.55 } });
+        map.addLayer({ id: 'stands-line', type: 'line', source: 'stands', paint: { 'line-color': '#7d8b96', 'line-width': byZoom(0.3, 0.8, 1.4) } });
         // The authority's existing network and the field's candidates in the drawing standard's symbols (shared/symbols).
         map.addLayer({ id: 'network-line', type: 'line', source: 'network', filter: ['==', ['geometry-type'], 'LineString'],
           paint: { 'line-color': lineColour('assetType') as never, 'line-width': ['match', ['get', 'assetType'], ['mv_line', 'mv_cable'], 3, 2] as never,
             'line-dasharray': lineDash('assetType') as never, 'line-opacity': 0.85 } });
         map.addLayer({ id: 'network-point', type: 'symbol', source: 'network', filter: ['==', ['geometry-type'], 'Point'],
-          layout: { 'icon-image': NETWORK_ICON as never, 'icon-size': ['match', ['get', 'assetType'], 'pole', 0.55, 0.8] as never, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+          layout: { 'icon-image': NETWORK_ICON as never, 'icon-size': byZoom(['match', ['get', 'assetType'], 'pole', 0.16, 0.6], ['match', ['get', 'assetType'], 'pole', 0.35, 0.8], ['match', ['get', 'assetType'], 'pole', 0.6, 1.1]), 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
         map.addLayer({ id: 'network-incomplete', type: 'circle', source: 'network', filter: ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'incomplete'], true]],
           paint: { 'circle-radius': 15, 'circle-opacity': 0, 'circle-stroke-color': '#fb8500', 'circle-stroke-width': 2 } });
         const typeColour = ['match', ['get', 'effectiveType'], ...Object.entries(BUILDING_COLOURS).flat(), BUILDING_COLOURS['other']] as never;
@@ -144,20 +152,24 @@ export class FieldMap implements OnDestroy {
           paint: {
             'line-color': ['match', ['get', 'status'], 'confirmed', '#1a7f37', 'new', '#1a7f37', 'notpresent', '#6e7781',
               ['case', ['get', 'lowConfidence'], '#cf222e', '#57606a']] as never,
-            'line-width': ['match', ['get', 'status'], 'predicted', 1.5, 2.5] as never,
+            'line-width': byZoom(0.6, ['match', ['get', 'status'], 'predicted', 1.2, 1.8], ['match', ['get', 'status'], 'predicted', 1.8, 3]),
           },
         });
         map.addLayer({
           id: 'buildings-point', type: 'circle', source: 'buildings', filter: ['==', ['geometry-type'], 'Point'],
           paint: { 'circle-radius': 8, 'circle-color': typeColour, 'circle-stroke-color': '#1a7f37', 'circle-stroke-width': 3 },
         });
+        // The erf number is how the inspector finds the house in front of them.
+        map.addLayer({ id: 'stands-label', type: 'symbol', source: 'stands', minzoom: 16.8,
+          layout: { 'text-field': ['coalesce', ['get', 'erf'], ''], 'text-size': byZoom(11, 11, 14), 'text-font': LABEL_FONT, 'text-padding': 4 },
+          paint: { 'text-color': '#14212b', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
         // Routes and sites carry the standard's line styles and symbols; a proposal from the pre-design is faded until confirmed.
         const faded = ['case', ['==', ['get', 'source'], 'proposed'], 0.55, 1] as never;
         map.addLayer({ id: 'candidates-line', type: 'line', source: 'candidates', filter: ['==', ['geometry-type'], 'LineString'],
-          paint: { 'line-color': lineColour('kind') as never, 'line-width': ['match', ['get', 'kind'], 'mv_route', 4, 3] as never,
+          paint: { 'line-color': lineColour('kind') as never, 'line-width': byZoom(['match', ['get', 'kind'], 'mv_route', 2.6, 2], ['match', ['get', 'kind'], 'mv_route', 4, 3], 5),
             'line-dasharray': lineDash('kind') as never, 'line-opacity': faded } });
         map.addLayer({ id: 'candidates-point', type: 'symbol', source: 'candidates', filter: ['==', ['geometry-type'], 'Point'],
-          layout: { 'icon-image': CANDIDATE_ICON as never, 'icon-size': ['match', ['get', 'kind'], 'pole', 0.7, 1] as never, 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+          layout: { 'icon-image': CANDIDATE_ICON as never, 'icon-size': byZoom(['match', ['get', 'kind'], 'pole', 0.25, 0.7], ['match', ['get', 'kind'], 'pole', 0.55, 1], ['match', ['get', 'kind'], 'pole', 0.8, 1.3]), 'icon-allow-overlap': true, 'icon-ignore-placement': true },
           paint: { 'icon-opacity': faded } });
         map.addLayer({ id: 'selected-line', type: 'line', source: 'buildings', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#fb8500', 'line-width': 5 } });
         map.addLayer({ id: 'selected-cand-line', type: 'line', source: 'candidates', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#fb8500', 'line-width': 9, 'line-opacity': 0.45 } }, 'candidates-line');
@@ -238,7 +250,7 @@ export class FieldMap implements OnDestroy {
   private fitTo(fc: NonNullable<Coll>): void {
     const pts = fc.features.flatMap((f) => positionsOf(f.geometry));
     if (!pts.length || !this.map) return;
-    this.map.fitBounds(bounds({ type: 'Polygon', coordinates: [pts] }), { padding: 40, duration: 0, maxZoom: 18 });
+    this.map.fitBounds(bounds({ type: 'Polygon', coordinates: [pts] }), { padding: { top: 70, bottom: 110, left: 40, right: 60 }, duration: 0, maxZoom: 18 });
     this.fitted = true;
   }
 

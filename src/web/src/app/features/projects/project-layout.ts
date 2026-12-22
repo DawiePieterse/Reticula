@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { toApiProblem } from '../../core/api-problem';
+import { Icon } from '../../shared/icon';
 import { GeoJsonPolygon } from './geo';
 import {
   BUILDING_COLOURS,
@@ -51,11 +52,9 @@ const CRS_OPTIONS = [
 /** Imports a project's layout, survey, network and map data, and lists the buildings to check first. */
 @Component({
   selector: 'app-project-layout',
-  imports: [FormsModule, PercentPipe, DecimalPipe],
+  imports: [FormsModule, PercentPipe, DecimalPipe, Icon],
   template: `
-    <section class="layout card">
-      <h3>Layout data</h3>
-
+    <section class="layout">
       @if (summary(); as s) {
         <ul class="chips" aria-label="Layout summary">
           <li>{{ s.stands }} stands @if (s.standsWithoutErf) { <span class="warn">({{ s.standsWithoutErf }} without erf)</span> }</li>
@@ -75,8 +74,9 @@ const CRS_OPTIONS = [
       }
 
       @if (canEdit()) {
+        <details class="ruled" [open]="importing()" (toggle)="importing.set($any($event.target).open)">
+        <summary><app-icon name="upload" [size]="20" /> Import data</summary>
         <fieldset class="import">
-          <legend>Import a file</legend>
           <div class="row">
             <label>What
               <select [ngModel]="kind()" (ngModelChange)="kind.set($event); resetPreview()" name="kind">
@@ -139,17 +139,18 @@ const CRS_OPTIONS = [
           @if (message()) { <p class="ok" role="status">{{ message() }}</p> }
           @if (problem()) { <p class="error" role="alert">{{ problem() }}</p> }
         </fieldset>
+        </details>
       }
 
-      <div class="page-head">
-        <h4>Check these first</h4>
+      <div class="page-head ruled first">
+        <h3>Check these first</h3>
         @if (canEdit() && (summary()?.buildings ?? 0) > 0) {
           <button type="button" (click)="repredict()" [disabled]="busy()">Re-run predictions</button>
         }
       </div>
       @if (lowConfidence().length) {
         <table class="low">
-          <thead><tr><th>Erf</th><th>Predicted</th><th>Confidence</th><th>Why</th><th>Size</th></tr></thead>
+          <thead><tr><th>Erf</th><th>Predicted</th><th>Sure</th><th>From</th><th class="num">Size</th></tr></thead>
           <tbody>
             @for (b of lowConfidence(); track b.id) {
               <tr (click)="focus.emit(b.id)" tabindex="0" (keydown.enter)="focus.emit(b.id)">
@@ -157,7 +158,7 @@ const CRS_OPTIONS = [
                 <td><span class="swatch" [style.background]="colours[b.properties.predictedType]"></span>{{ b.properties.predictedType }}</td>
                 <td>{{ b.properties.confidence | percent }}</td>
                 <td>{{ b.properties.source }}</td>
-                <td>{{ b.properties.areaM2 | number: '1.0-0' }} m²</td>
+                <td class="num">{{ b.properties.areaM2 | number: '1.0-0' }} m²</td>
               </tr>
             }
           </tbody>
@@ -173,19 +174,19 @@ const CRS_OPTIONS = [
     </section>
   `,
   styles: `
-    .chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
-    .chips li { border: 1px solid var(--border); border-radius: 999px; padding: .2rem .7rem; background: var(--surface); }
-    .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: middle; }
     .warn { color: var(--danger); }
-    .import { border: 1px solid var(--border); border-radius: 8px; margin: 1rem 0; }
-    .row { display: flex; flex-wrap: wrap; gap: 1rem; }
-    .row label { flex: 1 1 14rem; display: flex; flex-direction: column; gap: .25rem; }
-    .actions { display: flex; gap: .5rem; align-items: center; margin-top: .75rem; }
+    .import { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .import .row { display: grid; gap: .75rem; }
+    .import label { display: flex; flex-direction: column; gap: .3rem; font-weight: 550; }
+    .import label .muted { font-weight: 400; font-size: .9rem; }
+    summary { gap: .5rem; }
+    .actions { margin: .9rem 0; }
+    .first { margin-top: .5rem; }
     .issues { padding-left: 1.1rem; }
     .issues .error { color: var(--danger); }
     .ok { color: var(--ok); }
-    table.low tr { cursor: pointer; }
-    table.low tr:hover { background: var(--bg); }
+    table.low tbody tr { cursor: pointer; }
+    table.low tbody tr:hover { background: var(--surface-2); }
   `,
 })
 export class ProjectLayout {
@@ -209,6 +210,8 @@ export class ProjectLayout {
   private readonly contours = signal<LayoutLayers['contours']>(null);
   private readonly network = signal<LayoutLayers['network']>(null);
 
+  /** Open until there is a layout to work on. */
+  protected readonly importing = signal(false);
   protected readonly kind = signal<ImportKind>('stands');
   protected readonly kindInfo = computed(() => KINDS.find((k) => k.value === this.kind())!);
   protected readonly file = signal<File | null>(null);
@@ -335,6 +338,7 @@ export class ProjectLayout {
         firstValueFrom(this.api.network(id)),
       ]);
       this.summary.set(summary);
+      if (!summary.stands || !summary.buildings) this.importing.set(true);
       this.stands.set(stands);
       this.buildings.set(buildings);
       this.roads.set(roads);

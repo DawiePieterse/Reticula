@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { toApiProblem } from '../../core/api-problem';
 import { ConnectivityService } from '../../core/connectivity.service';
 import { Position } from '../projects/geo';
@@ -23,29 +22,25 @@ import { SyncPanel } from './sync/sync-panel';
  */
 @Component({
   selector: 'app-field-page',
-  imports: [FormsModule, RouterLink, DatePipe, FieldMap, BuildingPanel, SyncPanel, MapPackPanel, SymbolIcon],
+  imports: [FormsModule, DatePipe, FieldMap, BuildingPanel, SyncPanel, MapPackPanel, SymbolIcon],
   template: `
     <div class="field">
       <header class="bar">
-        @if (connectivity.online()) {
-          <a class="back" [routerLink]="['/projects', id()]"><span aria-hidden="true">‹</span> {{ projectName() }}</a>
-        } @else {
-          <strong class="back">{{ projectName() }}</strong>
-        }
         @if (progress(); as p) {
           <div class="progress" [attr.aria-label]="'Inspected ' + inspected() + ' of ' + p.buildings">
+            <strong>{{ inspected() }}/{{ p.buildings }} inspected</strong>
             <div class="meter"><span [style.width.%]="p.buildings ? (inspected() * 100) / p.buildings : 0"></span></div>
-            <span class="badge">{{ inspected() }}/{{ p.buildings }} inspected</span>
-            <span class="badge" [class.warn]="p.outstandingLowConfidence > 0">{{ p.outstandingLowConfidence }} low confidence</span>
-            <span class="badge">{{ p.buildingsWithoutLoad }} without load</span>
-            @if (proposals().length) { <span class="badge accent">{{ proposals().length }} proposed to check</span> }
-            <span class="badge" [class.warn]="p.assumptionsOpen > 0">{{ p.assumptionsOpen }} assumptions</span>
           </div>
+          <span class="open">
+            @if (p.outstandingLowConfidence) { <span class="badge warn">{{ p.outstandingLowConfidence }} low confidence</span> }
+            @if (p.buildingsWithoutLoad) { <span class="badge">{{ p.buildingsWithoutLoad }} without load</span> }
+            @if (proposals().length) { <span class="badge accent">{{ proposals().length }} proposed to check</span> }
+            @if (p.assumptionsOpen) { <span class="badge">{{ p.assumptionsOpen }} assumptions</span> }
+          </span>
         }
         <button type="button" class="sync" [class.attention]="issueCount() > 0" (click)="showSync.set(!showSync())" [attr.aria-pressed]="showSync()">
           {{ syncLabel() }}
         </button>
-        @if (connectivity.online()) { <a class="button quiet" [routerLink]="['/projects', id(), 'loads']">Loads</a> }
       </header>
       @if (!connectivity.online() && sync.snapshot(); as s) {
         <p class="offline" role="status">
@@ -53,31 +48,6 @@ import { SyncPanel } from './sync/sync-panel';
           @if (!maps.local()) { No offline map is saved, so the background map is blank. }
         </p>
       }
-
-      <nav class="tools" aria-label="Tools">
-        <div class="seg">
-          <button type="button" class="tool" [class.on]="mode() === 'select'" (click)="setMode('select')" aria-label="Select">
-            <app-symbol name="select" [size]="26" /><span>Select</span>
-          </button>
-          <button type="button" class="tool" [class.on]="mode() === 'building'" (click)="setMode('building')" aria-label="Add building">
-            <app-symbol name="building" [size]="26" /><span>Building</span>
-          </button>
-        </div>
-        <div class="seg">
-          @for (k of siteKinds; track k) {
-            <button type="button" class="tool" [class.on]="mode() === 'site' && kind() === k" (click)="setMode('site', k)" [attr.aria-label]="'Add ' + labels[k]">
-              <app-symbol [name]="icons[k]" [size]="28" /><span>{{ labels[k] }}</span>
-            </button>
-          }
-        </div>
-        <div class="seg">
-          @for (k of routeKinds; track k) {
-            <button type="button" class="tool" [class.on]="mode() === 'route' && kind() === k" (click)="setMode('route', k)" [attr.aria-label]="'Add ' + labels[k]">
-              <app-symbol [name]="icons[k]" [size]="28" /><span>{{ labels[k] }}</span>
-            </button>
-          }
-        </div>
-      </nav>
 
       <div class="map-wrap">
         <app-field-map
@@ -94,6 +64,26 @@ import { SyncPanel } from './sync/sync-panel';
           (mapTap)="onTap($event)"
           (routeFinish)="onRoute($event)"
         />
+      <nav class="tools" aria-label="Tools">
+          <button type="button" class="tool" [class.on]="mode() === 'select'" (click)="setMode('select')" aria-label="Select">
+            <app-symbol name="select" [size]="26" /><span>Select</span>
+          </button>
+          <button type="button" class="tool" [class.on]="mode() === 'building'" (click)="setMode('building')" aria-label="Add building">
+            <app-symbol name="building" [size]="26" /><span>Building</span>
+          </button>
+          <span class="gap"></span>
+          @for (k of siteKinds; track k) {
+            <button type="button" class="tool" [class.on]="mode() === 'site' && kind() === k" (click)="setMode('site', k)" [attr.aria-label]="'Add ' + labels[k]">
+              <app-symbol [name]="icons[k]" [size]="28" /><span>{{ labels[k] }}</span>
+            </button>
+          }
+          <span class="gap"></span>
+          @for (k of routeKinds; track k) {
+            <button type="button" class="tool" [class.on]="mode() === 'route' && kind() === k" (click)="setMode('route', k)" [attr.aria-label]="'Add ' + labels[k]">
+              <app-symbol [name]="icons[k]" [size]="28" /><span>{{ labels[k] }}</span>
+            </button>
+          }
+      </nav>
       </div>
 
       <aside class="panel">
@@ -196,32 +186,31 @@ import { SyncPanel } from './sync/sync-panel';
     </div>
   `,
   styles: `
-    :host { display: block; margin: -1.25rem; }
+    :host { display: block; height: 100%; }
     .field {
-      display: grid; height: calc(100dvh - 60px); background: var(--bg);
-      grid-template: 'bar bar' auto 'note note' auto 'tools tools' auto 'map panel' 1fr / minmax(0, 1fr) minmax(340px, 420px);
+      display: grid; height: 100%; background: var(--bg);
+      grid-template: 'bar bar' auto 'note note' auto 'map panel' minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 34vw, 420px);
     }
-    @media (max-width: 900px) {
-      .field { grid-template: 'bar' auto 'note' auto 'tools' auto 'map' 52dvh 'panel' auto / minmax(0, 1fr); height: auto; }
-      .panel { border-left: 0; border-top: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; margin-top: -14px; position: relative; }
-    }
-    .bar, .tools, .map-wrap, .panel { min-width: 0; }
-    .bar { grid-area: bar; display: flex; align-items: center; gap: .75rem 1rem; padding: .5rem 1.25rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: var(--surface); }
-    .back { font-weight: 650; font-size: 1.05rem; color: var(--accent); display: inline-flex; align-items: center; gap: .25rem; min-height: var(--target); }
-    .back span { font-size: 1.6rem; line-height: 1; }
-    .progress { display: flex; align-items: center; gap: .5rem; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; order: 10; padding-bottom: 2px; }
-    .progress::-webkit-scrollbar { display: none; }
-    .progress .meter { flex: 0 0 7rem; }
-    .progress .badge { flex: 0 0 auto; }
-    @media (min-width: 1100px) { .progress { flex: 1; order: 0; } }
-    .badge.warn { background: var(--danger-bg); color: var(--danger); }
-    .tools { grid-area: tools; display: flex; gap: .6rem; padding: .5rem 1.25rem; overflow-x: auto; border-bottom: 1px solid var(--border); background: var(--surface); scrollbar-width: none; }
-    .tools::-webkit-scrollbar { display: none; }
+    .bar, .map-wrap, .panel { min-width: 0; }
+    .bar { grid-area: bar; display: flex; align-items: center; gap: .5rem 1rem; padding: .3rem 1rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: var(--surface); }
+    .progress { display: flex; align-items: center; gap: .75rem; }
+    .progress .meter { width: 9rem; border-radius: 4px; }
+    .open { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .map-wrap { grid-area: map; position: relative; min-height: 0; --tools: 72px; }
     /* Symbol first, a small caption under it: the inspector finds the tool by the drawing symbol. */
-    .seg .tool { flex-direction: column; gap: .1rem; padding: .25rem .7rem; min-width: 4.6rem; min-height: var(--target); font-size: .78rem; line-height: 1.1; }
+    .tools { position: absolute; left: 50%; transform: translateX(-50%); bottom: .9rem; z-index: 3; max-width: calc(100% - 1rem); display: flex; overflow-x: auto; scrollbar-width: none; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-float); padding: 4px; }
+    .tool { flex-direction: column; gap: .15rem; padding: .25rem .3rem; flex: 0 0 auto; min-width: 5rem; min-height: 60px; font-size: .84rem; font-weight: 500; line-height: 1.1; background: none; }
+    .tool.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+    .tool app-symbol { background: #fff; border-radius: 4px; }
+    .gap { flex: 0 0 1px; background: var(--border); margin: .4rem 4px; }
     .with-icon { display: flex; align-items: center; gap: .5rem; }
-    .map-wrap { grid-area: map; position: relative; min-height: 300px; }
-    .panel { grid-area: panel; overflow-y: auto; padding: 1.1rem 1.25rem 2rem; border-left: 1px solid var(--border); background: var(--surface); }
+    .with-icon app-symbol { background: #fff; border-radius: 4px; }
+    .panel { grid-area: panel; overflow-y: auto; padding: 1rem 1.1rem 2rem; border-left: 1px solid var(--border); background: var(--surface); }
+    @media (max-width: 900px) {
+      .field { grid-template: 'bar' auto 'note' auto 'map' minmax(300px, 54%) 'panel' minmax(0, 1fr) / minmax(0, 1fr); }
+      .panel { border-left: 0; border-top: 1px solid var(--border); }
+      .open { display: none; }
+    }
     .head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
     .types { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin: .5rem 0; }
     .types button { text-transform: capitalize; }
@@ -230,7 +219,7 @@ import { SyncPanel } from './sync/sync-panel';
     .proposals { margin-top: 1.25rem; padding: 1rem; border-radius: var(--radius-sm); background: var(--accent-soft); }
     .proposals h4 { margin-top: 0; color: var(--accent); }
     label { display: flex; flex-direction: column; gap: .35rem; margin: .75rem 0; font-weight: 600; }
-    .sync { min-height: calc(var(--target) - 8px); padding: .25rem .9rem; font-size: .95rem; border-radius: 999px; }
+    .sync { min-height: calc(var(--target) - 8px); padding: .25rem .9rem; font-size: .95rem; border-radius: var(--radius-sm); margin-left: auto; }
     .sync.attention { background: var(--danger-bg); color: var(--danger); }
     .offline { grid-area: note; margin: 0; padding: .5rem 1.25rem; background: var(--warn-bg); font-size: .95rem; font-weight: 500; }
   `,
@@ -252,7 +241,6 @@ export class FieldPage implements OnDestroy {
   protected readonly routeKinds = ROUTE_KINDS;
   protected readonly candidateKey = candidateKey;
 
-  protected readonly projectName = computed(() => this.sync.snapshot()?.projectName ?? 'Project');
   protected readonly stands = computed(() => this.sync.snapshot()?.stands ?? null);
   protected readonly network = computed(() => this.sync.snapshot()?.network ?? null);
   protected readonly buildings = computed(() => this.sync.view()?.buildings ?? null);

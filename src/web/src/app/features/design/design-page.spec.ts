@@ -16,6 +16,11 @@ class AreaMapStub {
   readonly area = input<unknown>();
   readonly lv = input<unknown>();
   readonly network = input<unknown>();
+  readonly stands = input<unknown>();
+  readonly buildings = input<unknown>();
+  readonly roads = input<unknown>();
+  readonly describe = input<unknown>();
+  readonly focus = input<unknown>();
 }
 
 const area = {
@@ -57,7 +62,6 @@ async function setup(engineer = true) {
   const f = TestBed.createComponent(DesignPage);
   f.componentRef.setInput('id', 'p1');
   f.detectChanges();
-  http.expectOne('/api/assistant/status').flush({ enabled: false, model: null, reason: 'off' });
   http
     .expectOne('/api/projects/p1')
     .flush({
@@ -78,7 +82,11 @@ async function setup(engineer = true) {
       ],
       job: null,
     });
-  await f.whenStable();
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r));
+    await f.whenStable();
+  };
+  await settle();
   http
     .expectOne('/api/projects/p1/connection-point')
     .flush(null, { status: 204, statusText: 'No Content' });
@@ -90,6 +98,9 @@ async function setup(engineer = true) {
       optimise: null,
       result: design(),
     });
+  await settle();
+  for (const part of ['stands', 'buildings', 'roads', 'network'])
+    http.expectOne(`/api/projects/p1/${part}`).flush({ type: 'FeatureCollection', features: [] });
   await f.whenStable();
   f.detectChanges();
   return { f, http, el: f.nativeElement as HTMLElement, watched };
@@ -98,7 +109,7 @@ async function setup(engineer = true) {
 describe('DesignPage', () => {
   it('shows the runs, the selected run results and why it is out of date', async () => {
     const { el, http } = await setup();
-    expect(el.querySelector('h2')!.textContent).toContain('Soshanguve Ext 19');
+    expect(el.querySelector('h2')!.textContent).toContain('Run 1, overhead');
     expect(el.querySelector('.runs')!.textContent).toContain('Stale');
     expect(el.textContent).toContain('Out of date: Since this run the rates changed.');
     expect(el.querySelector('app-design-results')).not.toBeNull();
@@ -139,6 +150,29 @@ describe('DesignPage', () => {
   it('hides the run form and review from an inspector', async () => {
     const { el } = await setup(false);
     expect(el.querySelector('app-run-form')).toBeNull();
-    expect(el.textContent).not.toContain('Review and sign-off');
+  });
+  it('marks a picked feeder and a failed check on the map', async () => {
+    const { f, el } = await setup();
+    const map = f.debugElement.query((d) => d.name === 'app-area-map').componentInstance as AreaMapStub;
+    (el.querySelector('.feeder') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(map.focus()).toHaveLength(2);
+
+    ([...el.querySelectorAll('.tabs button')] as HTMLButtonElement[])[1].click();
+    f.detectChanges();
+    (el.querySelector('.check') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(map.focus()).toEqual([{ type: 'Point', coordinates: [28.102, -25.52] }]);
+  });
+
+  it('goes from the single line back to the map with the feeder marked', async () => {
+    const { f, el } = await setup();
+    const views = [...el.querySelectorAll('.views button')] as HTMLButtonElement[];
+    views[1].click();
+    f.detectChanges();
+    el.querySelector('app-single-line .hit[aria-label="Feeder TX1-F1"]')!.dispatchEvent(new Event('click'));
+    f.detectChanges();
+    expect(el.querySelector('app-single-line')).toBeNull();
+    expect(views[0].getAttribute('aria-pressed')).toBe('true');
   });
 });

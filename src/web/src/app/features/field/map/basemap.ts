@@ -1,17 +1,12 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { Protocol, RangeResponse, Source } from 'pmtiles';
+import { onlineStyle } from '../../../shared/map-style';
 import { LocalMapPack } from './map-pack.store';
 
 const ATTRIBUTION = '© OpenStreetMap contributors';
 
 /** Online basemap when no pack is on the device: OpenStreetMap raster tiles, which may not be stored for offline use. */
-export const ONLINE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: ATTRIBUTION },
-  },
-  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
-};
+export const ONLINE_STYLE: StyleSpecification = onlineStyle(ATTRIBUTION, document.baseURI);
 
 /** Reads a PMTiles archive held in memory, so the map needs no connection. */
 export class BufferSource implements Source {

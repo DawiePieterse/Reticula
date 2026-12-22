@@ -94,7 +94,13 @@ export interface RunRequest {
       flex-direction: column;
       gap: 0.35rem;
       margin-bottom: 0.9rem;
-      font-weight: 600;
+      font-weight: 550;
+    }
+    .seg {
+      flex-wrap: wrap;
+    }
+    .seg button {
+      flex: 1 0 auto;
     }
     details {
       margin-top: 1rem;

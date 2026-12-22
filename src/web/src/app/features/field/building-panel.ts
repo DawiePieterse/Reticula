@@ -102,8 +102,7 @@ const STATUS_LABEL: Record<string, string> = {
     .badge[data-status='predicted'] { background: var(--warn-bg); color: var(--warn); }
     .badge[data-status='confirmed'], .badge[data-status='new'] { background: var(--ok-bg); color: var(--ok); }
     .badge[data-status='notpresent'] { background: var(--fill); color: var(--muted); }
-    .actions { display: flex; flex-direction: column; gap: .5rem; margin: .75rem 0; }
-    .big { text-transform: capitalize; }
+    .actions { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: .5rem; margin: .75rem 0; }
     .types { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
     .types button { text-transform: capitalize; }
     .types button.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }

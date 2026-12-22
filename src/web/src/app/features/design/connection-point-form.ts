@@ -101,7 +101,7 @@ const num = () => new FormControl<number | null>(null);
   styles: `
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
       gap: 0 1rem;
     }
     .wide {
@@ -117,7 +117,8 @@ const num = () => new FormControl<number | null>(null);
 export class ConnectionPointForm {
   readonly projectId = input.required<string>();
   readonly canEdit = input(false);
-  readonly saved = output<ConnectionPoint>();
+  /** What the project has now: after loading, and after each save. */
+  readonly pointChange = output<ConnectionPoint | null>();
 
   private readonly api = inject(DesignApi);
   protected readonly point = signal<ConnectionPoint | null>(null);
@@ -152,6 +153,7 @@ export class ConnectionPointForm {
     try {
       const p = await firstValueFrom(this.api.connectionPoint(id));
       this.point.set(p);
+      this.pointChange.emit(p);
       if (p) {
         this.form.patchValue({
           lon: p.location.coordinates[0],
@@ -191,7 +193,7 @@ export class ConnectionPointForm {
         }),
       );
       this.point.set(saved);
-      this.saved.emit(saved);
+      this.pointChange.emit(saved);
     } catch (e) {
       const p = toApiProblem(e);
       this.problem.set(
