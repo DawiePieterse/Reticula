@@ -16,6 +16,9 @@ def imp(pid,kind,fc):
     r=api('POST',f'/projects/{pid}/imports',raw=body.encode(),ct='multipart/form-data; boundary='+b); print('import',kind,r['featureCount'],[i['message'] for i in r['issues']][:3])
 now=lambda: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime())
 tok=api('POST','/auth/login',{'email':'engineer@reticula.local','password':'change-me-dev-only'})['accessToken']
+pts=[q for c in site['cands'] for q in (c['geometry']['coordinates'] if c['geometry']['type']=='LineString' else [c['geometry']['coordinates']])]+site['area']['coordinates'][0]+[site['cp']]
+x0,x1,y0,y1=min(q[0] for q in pts)-3e-4,max(q[0] for q in pts)+3e-4,min(q[1] for q in pts)-3e-4,max(q[1] for q in pts)+3e-4
+site['area']={'type':'Polygon','coordinates':[[[x0,y0],[x1,y0],[x1,y1],[x0,y1],[x0,y0]]]}
 rules=api('GET','/system/rules'); print(rules)
 pid=api('POST','/projects',{'name':'Sample township','rulesRef':'eskom/0.9.0','area':site['area'],'version':None})['id']; P=f'/projects/{pid}'
 fc=lambda fs:{'type':'FeatureCollection','features':fs}
