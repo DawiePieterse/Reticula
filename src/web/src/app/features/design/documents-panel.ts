@@ -39,7 +39,7 @@ import { DesignApi, DocumentRecord, saveBlob } from './design.api';
           Run the design first; the documents are made from the project's current design.
         </p>
       }
-      <app-job-progress [job]="job()" />
+      <app-job-progress [job]="job()" [untilDone]="true" />
       @if (problem()) {
         <p class="error" role="alert">{{ problem() }}</p>
       }

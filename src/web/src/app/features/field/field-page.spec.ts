@@ -81,7 +81,6 @@ describe('FieldPage', () => {
     expect(el.textContent).toContain('2 low confidence');
     expect(el.textContent).toContain('4 assumptions');
     expect(el.textContent).toContain('All synced');
-    expect(el.querySelector('header a')?.textContent).toContain('Soshanguve');
 
     button(el, 'Start with lowest confidence').click();
     await stable();
@@ -97,8 +96,6 @@ describe('FieldPage', () => {
     expect(el.textContent).toContain('Offline: working from the data saved on this tablet');
     expect(el.textContent).toContain('No offline map is saved');
     // Screens that need the server are not offered.
-    expect(el.querySelector('header strong')?.textContent).toBe('Soshanguve');
-    expect([...el.querySelectorAll('header a')].map((a) => a.textContent)).toEqual([]);
     expect(el.textContent).toContain('1/3 inspected');
 
     button(el, 'Building').click();

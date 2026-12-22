@@ -8,7 +8,6 @@ import { AUTH_STORAGE_KEY } from '../../core/auth/auth.service';
 import { AreaMap } from './area-map';
 import { GeoJsonPolygon } from './geo';
 import { ProjectEdit } from './project-edit';
-import { LvNetworkPanel } from './lv-network-panel';
 import { ProjectLayout } from './project-layout';
 
 @Component({ selector: 'app-area-map', template: '' })
@@ -35,13 +34,6 @@ class ProjectLayoutStub {
   readonly focus = output<string>();
 }
 
-@Component({ selector: 'app-lv-network', template: '' })
-class LvNetworkStub {
-  readonly projectId = input<string>();
-  readonly canEdit = input(false);
-  readonly layersChange = output<unknown>();
-}
-
 const AREA: GeoJsonPolygon = {
   type: 'Polygon',
   coordinates: [[[28.1, -25.52], [28.11, -25.52], [28.11, -25.51], [28.1, -25.52]]],
@@ -60,7 +52,7 @@ async function setup(id?: string) {
   TestBed.configureTestingModule({
     imports: [ProjectEdit],
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
-  }).overrideComponent(ProjectEdit, { remove: { imports: [AreaMap, ProjectLayout, LvNetworkPanel] }, add: { imports: [AreaMapStub, ProjectLayoutStub, LvNetworkStub] } });
+  }).overrideComponent(ProjectEdit, { remove: { imports: [AreaMap, ProjectLayout] }, add: { imports: [AreaMapStub, ProjectLayoutStub] } });
 
   const fixture = TestBed.createComponent(ProjectEdit);
   if (id) fixture.componentRef.setInput('id', id);
@@ -129,13 +121,13 @@ describe('ProjectEdit', () => {
     expect(el.textContent).not.toContain('changed elsewhere');
   });
 
-  it('shows the LV network on the map', async () => {
-    const { fixture } = await setup('p1');
-    const panel = fixture.debugElement.query((d) => d.name === 'app-lv-network').componentInstance as LvNetworkStub;
-    expect(panel.projectId()).toBe('p1');
-    const layers = { branches: { type: 'FeatureCollection', features: [] } };
-    panel.layersChange.emit(layers);
+  it('opens the settings to save when the area is redrawn', async () => {
+    const { fixture, el } = await setup('p1');
+    const settings = el.querySelector('details')!;
+    expect(settings.open).toBe(false);
+    fixture.debugElement.query((d) => d.name === 'app-area-map').componentInstance.areaChange.emit(AREA);
     await fixture.whenStable();
-    expect((fixture.debugElement.query((d) => d.name === 'app-area-map').componentInstance as AreaMapStub).lv()).toBe(layers);
+    expect(settings.open).toBe(true);
+    expect(el.textContent).toContain('The area on the map is new. Save to keep it.');
   });
 });

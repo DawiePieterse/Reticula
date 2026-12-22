@@ -6,6 +6,8 @@ import {
   LvLayers,
   PHASE_COLOURS,
   UNFED_COLOUR,
+  farther,
+  shareColour,
 } from '../projects/lv-network.api';
 import { Design } from './design.api';
 
@@ -34,6 +36,12 @@ export function designLayers(d: Design): { lv: LvLayers; mv: AnyCollection } {
     return { band: b, dropColour: DROP_COLOURS[b] };
   };
 
+  const loading = new Map(d.lv.analysis.branches.map((b) => [b.id, b.utilisation_pct]));
+  const customerDrop = new Map(
+    d.lv.analysis.points.filter((p) => p.kind === 'connection').map((p) => [p.id, p.worst_pct]),
+  );
+  const rating = new Map(d.transformers.transformers.map((t) => [t.id, t.rating_kva]));
+
   const at = new Map<string, [number, number]>();
   for (const n of net.nodes) at.set(n.id, n.coordinates);
   for (const b of net.branches) at.set(b.id, b.coordinates[Math.floor(b.coordinates.length / 2)]);
@@ -61,6 +69,8 @@ export function designLayers(d: Design): { lv: LvLayers; mv: AnyCollection } {
     colour: a.phase ? PHASE_COLOURS[a.phase] : UNFED_COLOUR,
     box: a.box,
     label: a.label,
+    feederColour: colour(a.feeder),
+    dropShare: shareColour(customerDrop.get(a.load_id), limit),
   });
   const lv: LvLayers = {
     branches: {
@@ -75,6 +85,8 @@ export function designLayers(d: Design): { lv: LvLayers; mv: AnyCollection } {
           colour: colour(b.feeder),
           lengthM: b.length_m,
           overloaded: overloaded.has(b.id),
+          dropShare: shareColour(farther(drop.get(b.from_node), drop.get(b.to_node)), limit),
+          loadShare: shareColour(loading.get(b.id), 100),
         },
       })),
     },
@@ -85,7 +97,13 @@ export function designLayers(d: Design): { lv: LvLayers; mv: AnyCollection } {
           type: 'Feature' as const,
           id: n.id,
           geometry: { type: 'Point' as const, coordinates: n.coordinates },
-          properties: { kind: n.kind as never, label: n.label, feeder: n.feeder, ...band(n.id) },
+          properties: {
+            kind: n.kind as never,
+            label: rating.has(n.id) ? `${n.label ?? n.id}\n${rating.get(n.id)} kVA` : n.label,
+            feeder: n.feeder,
+            ...band(n.id),
+            dropShare: shareColour(drop.get(n.id), limit),
+          },
         })),
         // Service poles the design adds where a service's sag would be too low, drawn as LV poles.
         ...(d.services?.services ?? []).flatMap((s) =>
@@ -99,6 +117,7 @@ export function designLayers(d: Design): { lv: LvLayers; mv: AnyCollection } {
               feeder: s.feeder,
               band: null,
               dropColour: null,
+              dropShare: UNFED_COLOUR,
             },
           })),
         ),

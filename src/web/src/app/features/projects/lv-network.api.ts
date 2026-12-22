@@ -224,8 +224,11 @@ export function sourceLinkResult(a: LvAnalysis): LvFeederResult | null {
   };
 }
 
-/** Feeder colours, in feeder order; branches nothing feeds are grey. */
-export const FEEDER_COLOURS = ['#1f6feb', '#bf3989', '#1a7f37', '#9a6700', '#8250df', '#0969da', '#cf222e', '#116329'];
+/**
+ * Feeder colours, in feeder order: neighbours in the list stay apart for colour-blind readers, and red is left to MV and failures.
+ * The map also names each feeder; branches nothing feeds are grey.
+ */
+export const FEEDER_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2'];
 export const UNFED_COLOUR = '#8c959f';
 
 /** Red, white and blue phases; white is drawn dark grey so it shows on a light map. Three-phase is purple. */
@@ -236,10 +239,38 @@ export const PHASE_NAMES: Record<'R' | 'W' | 'B', string> = { R: 'Red', W: 'Whit
 export type DropBand = 'ok' | 'near' | 'over';
 export const DROP_COLOURS: Record<DropBand, string> = { ok: '#1a7f37', near: '#bf8700', over: '#cf222e' };
 
-export interface LvBranchProps { kind: LvBranch['kind']; feeder: string | null; colour: string; lengthM: number; overloaded: boolean }
-export interface LvNodeProps { kind: LvNodeKind; label: string | null; feeder: string | null; band: DropBand | null; dropColour: string | null }
+/** A value as a share of its limit, for colouring a line: darker as the limit nears, amber in the last fifth, red past it. */
+export const SHARE_SCALE: { upTo: number; colour: string; label: string }[] = [
+  { upTo: 0.25, colour: '#8fc7ee', label: 'under 25 %' },
+  { upTo: 0.5, colour: '#4a97d6', label: '25 to 50 %' },
+  { upTo: 0.8, colour: '#1c5fa3', label: '50 to 80 %' },
+  { upTo: 1, colour: '#e08a00', label: '80 to 100 %' },
+  { upTo: Infinity, colour: '#cf222e', label: 'over the limit' },
+];
+export const shareColour = (value: number | null | undefined, limit: number): string =>
+  value === null || value === undefined ? UNFED_COLOUR : SHARE_SCALE.find((s) => value / limit <= s.upTo)!.colour;
+
+export interface LvBranchProps {
+  kind: LvBranch['kind'];
+  feeder: string | null;
+  colour: string;
+  lengthM: number;
+  overloaded: boolean;
+  /** Voltage drop at its far end, and loading, on the share scale. */
+  dropShare: string;
+  loadShare: string;
+}
+export interface LvNodeProps { kind: LvNodeKind; label: string | null; feeder: string | null; band: DropBand | null; dropColour: string | null; dropShare: string }
 export interface LvIssueProps { severity: LvIssue['severity']; code: string; message: string }
-export interface LvServiceProps { phase: LvPhase | null; colour: string; box: string | null; label: string | null }
+export interface LvServiceProps {
+  phase: LvPhase | null;
+  /** By phase. */
+  colour: string;
+  feederColour: string;
+  dropShare: string;
+  box: string | null;
+  label: string | null;
+}
 
 /** The network as map layers. */
 export interface LvLayers {
@@ -257,6 +288,10 @@ export function lvLayers(net: LvNetwork): LvLayers {
   const analysis = net.analysis ?? null;
   const overloaded = new Set((analysis?.branches ?? []).filter((b) => !b.passes).map((b) => b.id));
   const nodeDrop = new Map((analysis?.points ?? []).filter((p) => p.kind === 'node').map((p) => [p.id, p.worstPct]));
+  const limit = analysis?.limitPct ?? 1;
+  const loading = new Map((analysis?.branches ?? []).map((b) => [b.id, b.utilisationPct]));
+  const pointDrop = new Map((analysis?.points ?? []).filter((p) => p.kind === 'connection').map((p) => [p.id, p.worstPct]));
+  const farDrop = (b: LvBranch) => farther(nodeDrop.get(b.fromNode), nodeDrop.get(b.toNode));
   const dropOf = (id: string): { band: DropBand | null; dropColour: string | null } => {
     const pct = nodeDrop.get(id);
     if (pct === undefined || !analysis) return { band: null, dropColour: null };
@@ -264,19 +299,24 @@ export function lvLayers(net: LvNetwork): LvLayers {
     return { band, dropColour: DROP_COLOURS[band] };
   };
   const colour = (feeder: string | null) => (feeder !== null && order.has(feeder) ? FEEDER_COLOURS[order.get(feeder)! % FEEDER_COLOURS.length] : UNFED_COLOUR);
+  const service = (c: LvConnection): LvServiceProps => ({
+    phase: c.phase, colour: c.phase ? PHASE_COLOURS[c.phase] : UNFED_COLOUR, box: c.box, label: c.label,
+    feederColour: colour(c.feeder), dropShare: shareColour(pointDrop.get(c.loadPointId), limit),
+  });
   return {
     branches: {
       type: 'FeatureCollection',
       features: net.branches.map((b) => ({
         type: 'Feature', id: b.id, geometry: { type: 'LineString', coordinates: b.coordinates },
-        properties: { kind: b.kind, feeder: b.feeder, colour: colour(b.feeder), lengthM: b.lengthM, overloaded: overloaded.has(b.id) },
+        properties: { kind: b.kind, feeder: b.feeder, colour: colour(b.feeder), lengthM: b.lengthM, overloaded: overloaded.has(b.id),
+          dropShare: shareColour(farDrop(b), limit), loadShare: shareColour(loading.get(b.id), 100) },
       })),
     },
     nodes: {
       type: 'FeatureCollection',
       features: net.nodes.map((n) => ({
         type: 'Feature', id: n.id, geometry: { type: 'Point', coordinates: n.coordinates },
-        properties: { kind: n.kind, label: n.label, feeder: n.feeder, ...dropOf(n.id) },
+        properties: { kind: n.kind, label: n.label, feeder: n.feeder, ...dropOf(n.id), dropShare: shareColour(nodeDrop.get(n.id), limit) },
       })),
     },
     issues: {
@@ -289,21 +329,21 @@ export function lvLayers(net: LvNetwork): LvLayers {
     services: {
       type: 'FeatureCollection',
       features: connections.map((c) => ({
-        type: 'Feature', id: c.loadPointId, geometry: { type: 'LineString', coordinates: c.service }, properties: serviceProps(c),
+        type: 'Feature', id: c.loadPointId, geometry: { type: 'LineString', coordinates: c.service }, properties: service(c),
       })),
     },
     loads: {
       type: 'FeatureCollection',
       features: connections.map((c) => ({
-        type: 'Feature', id: c.loadPointId, geometry: { type: 'Point', coordinates: c.service[0] }, properties: serviceProps(c),
+        type: 'Feature', id: c.loadPointId, geometry: { type: 'Point', coordinates: c.service[0] }, properties: service(c),
       })),
     },
   };
 }
 
-function serviceProps(c: LvConnection): LvServiceProps {
-  return { phase: c.phase, colour: c.phase ? PHASE_COLOURS[c.phase] : UNFED_COLOUR, box: c.box, label: c.label };
-}
+/** The drop at the end of a branch farther from its source: the larger of its two ends. */
+export const farther = (a: number | undefined, b: number | undefined): number | undefined =>
+  a === undefined ? b : b === undefined ? a : Math.max(a, b);
 
 /** A conductor or cable from the project's rules file (plan 2.3). */
 export interface Conductor {

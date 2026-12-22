@@ -270,7 +270,13 @@ export interface Design {
   lv: {
     network: NetModel;
     allocation: { allocations: Allocation[] };
-    analysis: { limit_pct: number; points: LvPoint[]; branches: LvBranchResult[] };
+    analysis: {
+      limit_pct: number;
+      points: LvPoint[];
+      branches: LvBranchResult[];
+      /** Runs stored before feeder protection was added lack fuse_a. */
+      feeders?: { feeder: string; fuse_a?: number | null }[];
+    };
     sizing: { conductors: Record<string, string> };
     generated: number;
   };

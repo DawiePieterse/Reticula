@@ -75,7 +75,7 @@ Angular 22 PWA ──> .NET 10 API ──HTTP──> Python calc service (FastAP
 
 **API conventions.** Look projects up only through `db.Projects.ActiveAsync` / `AnyActiveAsync` (archived projects are invisible) and read the caller with `user.UserId()`. Errors are Problem Details; a calc outage surfaces via `CalcUnavailableExceptionHandler`. API tests share `TestFixtures` (square polygon, `factory.NewProjectAsync`, `WaitFinishedAsync`).
 
-**Web layout.** Standalone lazy-loaded components under `src/web/src/app/features/<area>`, cross-cutting services in `core/`. `shared/symbols.ts` holds the Eskom drawing-practice symbol set (SVG art, colours, dash patterns, MapLibre icon registration) that maps, tool buttons and legends all draw from, so add a new asset kind there rather than picking a colour in a map. Prettier config is in `src/web/.prettierrc`.
+**Web layout.** Standalone lazy-loaded components under `src/web/src/app/features/<area>`, cross-cutting services in `core/`. `shared/symbols.ts` holds the Eskom drawing-practice symbol set (SVG art, colours, dash patterns, MapLibre icon registration) that maps, tool buttons and legends all draw from, so add a new asset kind there rather than picking a colour in a map. Every `/projects/:id` screen sits in `features/projects/project-shell.ts` (the step rail; ADR 0016) and uses the global `.workspace` (map stage plus panel) or `.page` layout from `styles.scss`. `shared/icon.ts` holds interface icons (Tabler), `shared/map-key.ts` the layer switches and key over a map, and `features/design/design-facts.ts` turns a stored design into words and places for the map, checks and diagrams. Prettier config is in `src/web/.prettierrc`.
 
 ## Release gate
 

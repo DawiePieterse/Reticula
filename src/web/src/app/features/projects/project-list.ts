@@ -3,16 +3,18 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiProblem, toApiProblem } from '../../core/api-problem';
 import { AuthService } from '../../core/auth/auth.service';
+import { Icon } from '../../shared/icon';
+import { bounds } from './geo';
 import { Project, ProjectsApi } from './projects.api';
 
 @Component({
   selector: 'app-project-list',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, Icon],
   template: `
     <div class="page-head">
       <h2>Projects</h2>
       @if (auth.isEngineer()) {
-        <a class="button primary" routerLink="/projects/new">New project</a>
+        <a class="button primary" routerLink="/projects/new"><app-icon name="plus" [size]="20" /> New project</a>
       }
     </div>
 
@@ -20,15 +22,16 @@ import { Project, ProjectsApi } from './projects.api';
       <p class="error" role="alert">{{ p.message }}</p>
     } @else if (projects(); as list) {
       @if (list.length === 0) {
-        <p class="muted">No projects yet.</p>
+        <p>No projects yet.@if (auth.isEngineer()) { Start one by naming it and drawing its area on the map. }</p>
       } @else {
         <ul class="projects">
           @for (p of list; track p.id) {
             <li>
               <a class="project" [routerLink]="['/projects', p.id]">
+                <svg viewBox="0 0 120 84" aria-hidden="true"><path [attr.d]="outline(p)" /></svg>
                 <span class="name">{{ p.name }}</span>
-                <span class="meta"><span class="badge accent">{{ p.rulesRef }}</span><span class="muted">Updated {{ p.updatedAt | date: 'd MMM yyyy, HH:mm' }}</span></span>
-                <span class="chev" aria-hidden="true">›</span>
+                <span class="muted small">Updated {{ p.updatedAt | date: 'd MMM y, HH:mm' }}</span>
+                <span class="muted small">Rules {{ p.rulesRef }}</span>
               </a>
             </li>
           }
@@ -39,12 +42,16 @@ import { Project, ProjectsApi } from './projects.api';
     }
   `,
   styles: `
-    .projects { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
-    .project { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .25rem 1rem; padding: 1rem 1.25rem; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--text); text-decoration: none; min-height: calc(var(--target) + 24px); }
-    .project:hover { text-decoration: none; background: var(--surface-2); }
-    .name { font-size: 1.15rem; font-weight: 650; }
-    .meta { grid-column: 1; display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
-    .chev { grid-column: 2; grid-row: 1 / span 2; font-size: 1.8rem; color: var(--muted); }
+    .projects { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+    .project { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); text-decoration: none; overflow: hidden; padding-bottom: .9rem; height: 100%; }
+    .project:hover { text-decoration: none; border-color: var(--accent); }
+    .project:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .project > span { padding: 0 1rem; }
+    /* The project's own outline on squared paper. */
+    svg { display: block; width: 100%; aspect-ratio: 120 / 70; margin-bottom: .75rem; border-bottom: 1px solid var(--border);
+      background: repeating-linear-gradient(var(--grid) 0 1px, transparent 1px 20px), repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 20px), var(--surface-2); }
+    path { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.4; stroke-linejoin: round; }
+    .name { font-size: 1.15rem; font-weight: 600; margin-bottom: .2rem; }
   `,
 })
 export class ProjectList {
@@ -57,5 +64,17 @@ export class ProjectList {
       next: (p) => this.projects.set(p),
       error: (e: unknown) => this.problem.set(toApiProblem(e)),
     });
+  }
+
+  /** The project area as a path that fills the card's drawing, north up. */
+  protected outline(p: Project): string {
+    const ring = p.area?.coordinates[0] ?? [];
+    if (ring.length < 3) return '';
+    const [[west, south], [east, north]] = bounds(p.area);
+    const squash = Math.cos((((south + north) / 2) * Math.PI) / 180); // a degree of longitude is shorter than one of latitude
+    const scale = Math.min(96 / ((east - west) * squash || 1), 62 / (north - south || 1));
+    const x = (lon: number) => 60 + (lon - (west + east) / 2) * squash * scale;
+    const y = (lat: number) => 42 - (lat - (south + north) / 2) * scale;
+    return `M${ring.map(([lon, lat]) => `${x(lon).toFixed(1)} ${y(lat).toFixed(1)}`).join('L')}Z`;
   }
 }

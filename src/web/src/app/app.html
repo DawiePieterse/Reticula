@@ -1,19 +1,19 @@
 <header>
-  <a class="brand" routerLink="/">Reticula</a>
-  @if (auth.isAuthenticated()) {
-    <nav>
-      <a routerLink="/projects" routerLinkActive="active">Projects</a>
-      @if (auth.isEngineer()) {
-        <a routerLink="/rates" routerLinkActive="active">Rates</a>
-        <a routerLink="/users" routerLinkActive="active">Users</a>
-      }
-      <a routerLink="/system" routerLinkActive="active">System</a>
-    </nav>
+  <a class="brand" routerLink="/" aria-label="Reticula, all projects"><app-brand-mark [size]="28" /><span>Reticula</span></a>
+  @if (project.name(); as name) {
+    <span class="project" [title]="name">{{ name }}</span>
   }
   <span class="spacer"></span>
-  <span class="status" [class.offline]="!connectivity.online()">{{
-    connectivity.online() ? 'Online' : 'Offline'
-  }}</span>
+  @if (auth.isAuthenticated()) {
+    <nav aria-label="Main">
+      <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Projects"><app-icon name="projects" [size]="20" /><span>Projects</span></a>
+      @if (auth.isEngineer()) {
+        <a routerLink="/rates" routerLinkActive="active" title="Rates"><app-icon name="rates" [size]="20" /><span>Rates</span></a>
+        <a routerLink="/users" routerLinkActive="active" title="Users"><app-icon name="users" [size]="20" /><span>Users</span></a>
+      }
+      <a routerLink="/system" routerLinkActive="active" title="System"><app-icon name="system" [size]="20" /><span>System</span></a>
+    </nav>
+  }
   @if (sync.queued() || sync.needsDecision()) {
     <span
       class="status queue"
@@ -26,12 +26,14 @@
       }
     </span>
   }
+  <span class="status" [class.offline]="!connectivity.online()">{{
+    connectivity.online() ? 'Online' : 'Offline'
+  }}</span>
   @if (pwa.canInstall()) {
     <button type="button" class="quiet" (click)="pwa.install()">Install app</button>
   }
   @if (auth.user(); as u) {
-    <span class="user">{{ u.displayName }}</span>
-    <button type="button" class="quiet" (click)="signOut()">Sign out</button>
+    <button type="button" class="quiet" (click)="signOut()" [title]="'Signed in as ' + u.displayName"><app-icon name="signout" [size]="20" /><span>Sign out</span></button>
   }
 </header>
 <main>

@@ -1,87 +1,33 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
+import { CostRange, CostRow } from './cost-range';
 import { OBJECTIVE_NAMES, Objective, OptimiseResult } from './design.api';
+import { constructionName } from './design-facts';
 
-/** Three options side by side (plan 5.4), with what made each and whether rate uncertainty can tell them apart. */
+/** The options of an optimisation side by side (plan 5.4): what each costs, whether rate uncertainty can tell them apart, and what made it. */
 @Component({
   selector: 'app-compare-view',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, CostRange],
   template: `
     @let r = result();
-    <p class="muted">
-      {{ r.evaluations }} designs tried.
-      @if (r.siting; as s) {
-        Siting: {{ s.status }}{{ s.optimal ? ', proven optimal' : '' }}.
+    <p class="muted">Each option is a full design with every check. Pick one to see it on the map.</p>
+    <h3>Capital cost</h3>
+    <app-cost-range [rows]="costs()" [selectable]="true" [selected]="selected()" (pick)="pick.emit($any($event))" />
+
+    @if (row(); as o) {
+      <div class="figures" role="group" [attr.aria-label]="names[o.objective]">
+        <div><span class="k">Transformers</span><span class="v">{{ o.transformers }}</span><span class="n">{{ o.transformer_kva | number: '1.0-0' }} kVA</span></div>
+        <div><span class="k">Spare</span><span class="v">{{ o.spare_pct | number: '1.0-0' }}<small> %</small></span><span class="n">capacity</span></div>
+        <div><span class="k">Worst LV drop</span><span class="v">{{ o.worst_lv_drop_pct === null ? '–' : (o.worst_lv_drop_pct | number: '1.1-1') }}<small> %</small></span></div>
+        <div><span class="k">Failed checks</span><span class="v" [class.warn]="o.failures > 0">{{ o.failures }}</span></div>
+      </div>
+      @if (canAdopt()) {
+        <button type="button" class="primary big" (click)="adopt.emit(o.objective)" [disabled]="busy()">Adopt: {{ names[o.objective].toLowerCase() }}</button>
       }
-      Each option is a full design with every check; costs are ranges from the rate uncertainty.
-    </p>
-    <table>
-      <thead>
-        <tr>
-          <th>Option</th>
-          <th>Construction</th>
-          <th class="num">Capital cost</th>
-          <th class="num">Lifetime cost</th>
-          <th class="num">Spare</th>
-          <th class="num">Transformers</th>
-          <th class="num">Worst LV drop</th>
-          <th class="num">Failures</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of r.comparison; track row.objective) {
-          <tr>
-            <td>
-              <strong>{{ names[row.objective] }}</strong>
-              @if (row.same_as.length) {
-                <br /><span class="muted small">same design as {{ label(row.same_as) }}</span>
-              }
-            </td>
-            <td>{{ row.construction === 'underground' ? 'Underground' : 'Overhead' }}</td>
-            <td class="num">
-              {{ row.capex | number: '1.0-0' }}<br /><span class="muted small"
-                >{{ row.capex_low | number: '1.0-0' }} to
-                {{ row.capex_high | number: '1.0-0' }}</span
-              >
-            </td>
-            <td class="num">{{ row.lifetime | number: '1.0-0' }}</td>
-            <td class="num">{{ row.spare_pct | number: '1.0-0' }} %</td>
-            <td class="num">
-              {{ row.transformers }} · {{ row.transformer_kva | number: '1.0-0' }} kVA
-            </td>
-            <td class="num">
-              {{
-                row.worst_lv_drop_pct === null
-                  ? '–'
-                  : (row.worst_lv_drop_pct | number: '1.2-2') + ' %'
-              }}
-            </td>
-            <td class="num" [class.warn]="row.failures > 0">{{ row.failures }}</td>
-            <td>
-              @if (row.too_close.length) {
-                <span class="badge warn" title="Capital cost ranges overlap"
-                  >Too close to {{ label(row.too_close) }}</span
-                >
-              }
-              @if (canAdopt()) {
-                <button type="button" (click)="adopt.emit(row.objective)" [disabled]="busy()">
-                  Adopt
-                </button>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @for (o of r.options; track o.objective) {
+    }
+    @if (option(); as o) {
       <details>
-        <summary>
-          {{ names[o.objective] }}: {{ o.moves.length }} move{{
-            o.moves.length === 1 ? '' : 's'
-          }}
-          from the {{ o.start }} design
-        </summary>
+        <summary>{{ o.moves.length }} change{{ o.moves.length === 1 ? '' : 's' }} from the {{ o.start }} design</summary>
         <ol>
           @for (m of o.moves; track $index) {
             <li>
@@ -92,26 +38,35 @@ import { OBJECTIVE_NAMES, Objective, OptimiseResult } from './design.api';
         </ol>
       </details>
     }
+    <p class="muted small">
+      {{ r.evaluations }} designs tried.
+      @if (r.siting; as s) { Transformer siting: {{ s.status }}{{ s.optimal ? ', proven optimal' : '' }}. }
+    </p>
   `,
   styles: `
-    .small {
-      font-size: 0.85rem;
-    }
-    details {
-      margin-top: 0.5rem;
-    }
+    h3 { margin-top: 1rem; }
+    details { margin-top: .75rem; }
   `,
 })
 export class CompareView {
   readonly result = input.required<OptimiseResult>();
+  readonly selected = input.required<Objective>();
   readonly canAdopt = input(false);
   readonly busy = input(false);
+  readonly pick = output<Objective>();
   readonly adopt = output<Objective>();
   protected readonly names = OBJECTIVE_NAMES;
 
-  protected label(list: Objective[]): string {
-    return list
-      .map((o) => OBJECTIVE_NAMES[o].replace(/^(Lowest|Most) /, '').toLowerCase())
-      .join(', ');
+  protected readonly row = computed(() => this.result().comparison.find((o) => o.objective === this.selected()) ?? null);
+  protected readonly option = computed(() => this.result().options.find((o) => o.objective === this.selected()) ?? null);
+  protected readonly costs = computed<CostRow[]>(() =>
+    this.result().comparison.map((o) => ({
+      key: o.objective, label: OBJECTIVE_NAMES[o.objective], low: o.capex_low, value: o.capex, high: o.capex_high, lifetime: o.lifetime,
+      note: o.same_as.length ? `Same design as ${this.label(o.same_as)}` : constructionName(o.construction), tooClose: o.too_close.length > 0,
+    })),
+  );
+
+  private label(list: Objective[]): string {
+    return list.map((o) => OBJECTIVE_NAMES[o].replace(/^(Lowest|Most) /, '').toLowerCase()).join(' and ');
   }
 }

@@ -4,16 +4,17 @@ import { firstValueFrom } from 'rxjs';
 import { toApiProblem } from '../../core/api-problem';
 import { SymbolIcon } from '../../shared/symbol';
 import { ConductorLibrary } from './conductor-library';
+import { FeederBars, FeederRow } from './feeder-bars';
 import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHASE_COLOURS, PHASE_NAMES, lvLayers, sourceLinkResult } from './lv-network.api';
 
 /** The LV network model (plan 2.1): the marked LV routes and sites joined into a network, with its feeders and what to fix. */
 @Component({
   selector: 'app-lv-network',
-  imports: [DatePipe, DecimalPipe, ConductorLibrary, SymbolIcon],
+  imports: [DatePipe, DecimalPipe, ConductorLibrary, SymbolIcon, FeederBars],
   template: `
-    <section class="lv card">
+    <section class="lv">
       <div class="page-head">
-        <h3>LV network</h3>
+        <h2>LV network</h2>
         @if (canEdit()) {
           <button type="button" [class.primary]="!network() || !!network()?.stale" (click)="build()" [disabled]="busy()">
             {{ busy() ? 'Building…' : network() ? 'Build again' : 'Build LV network' }}
@@ -50,8 +51,14 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
           <p class="ok">The network is radial and every route is fed.</p>
         }
 
+        @if (rows().length) {
+          <h4>Feeders</h4>
+          <app-feeder-bars [feeders]="rows()" [limitPct]="n.analysis!.limitPct" [selected]="selected()" (pick)="select($event)" />
+        }
         @if (n.feeders.length) {
-          <table class="feeders">
+          <details>
+          <summary>Feeder lengths</summary>
+          <div class="wide"><table class="feeders">
             <thead><tr><th>Feeder</th><th>Branches</th><th>Length</th><th>Ends</th><th>Farthest from source</th></tr></thead>
             <tbody>
               @for (f of n.feeders; track f.id; let i = $index) {
@@ -64,7 +71,8 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
                 </tr>
               }
             </tbody>
-          </table>
+          </table></div>
+          </details>
         }
         @if (n.loads; as l) {
           <h4>Loads and phases</h4>
@@ -76,7 +84,20 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
             @if (l.summary.allocated) { <li>longest service {{ l.summary.longestServiceM | number: '1.0-0' }} m</li> }
           </ul>
           @if (l.feeders.length) {
-            <table class="phases">
+            <div class="balance" aria-hidden="true">
+              @for (f of l.feeders; track f.feeder) {
+                <div>
+                  <span class="small">{{ f.feeder }}</span>
+                  <span class="split">
+                    @for (ph of phaseKeys; track ph) { <i [style.flex-grow]="f.phases[ph].kva" [style.background]="phaseColours[ph]"></i> }
+                  </span>
+                  <span class="small num">{{ f.unbalancePct | number: '1.0-0' }} % out</span>
+                </div>
+              }
+            </div>
+            <details>
+            <summary>Customers and kVA per phase</summary>
+            <div class="wide"><table class="phases">
               <thead>
                 <tr>
                   <th>Feeder</th>
@@ -98,11 +119,12 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
                   </tr>
                 }
               </tbody>
-            </table>
+            </table></div>
             <p class="muted small">
               Customers and ADMD on each phase. Three-phase loads count on every phase with a third of their kVA. Unbalance is the largest
               difference from the mean of the three phases.
             </p>
+            </details>
           }
           <p class="muted small">Connected using {{ l.clause }}.</p>
         }
@@ -118,7 +140,9 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
             </div>
           }
           @if (checkRows().length) {
-            <table class="checks">
+            <details>
+            <summary>Voltage drop, loading and fault current</summary>
+            <div class="wide"><table class="checks">
               <thead>
                 <tr><th>Feeder</th><th>Voltage drop</th><th>Loading</th><th>Lowest fault current</th><th>Result</th></tr>
               </thead>
@@ -133,7 +157,8 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
                   </tr>
                 }
               </tbody>
-            </table>
+            </table></div>
+            </details>
           }
           <p class="muted small">
             Voltage drop is the worst phase at {{ a.confidencePct | number: '1.0-0' }} % confidence (Herman-Beta), against a limit of
@@ -155,24 +180,28 @@ import { FEEDER_COLOURS, LvFeederResult, LvLayers, LvNetwork, LvNetworkApi, PHAS
     </section>
   `,
   styles: `
-    .lv { margin-top: 1.5rem; }
-    .chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; }
-    .chips li { border: 1px solid var(--border); border-radius: 999px; padding: .2rem .7rem; background: var(--surface); }
     .warn { color: var(--danger); }
-    .banner.warn { border: 1px solid var(--danger); border-radius: 8px; padding: .5rem .75rem; }
+    .banner.warn { display: block; color: var(--text); }
     .banner ul { margin: .35rem 0 0; padding-left: 1.1rem; }
     .issues { padding-left: 1.1rem; }
     .issues .error { color: var(--danger); }
     .ok { color: var(--ok); }
-    .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .35rem; vertical-align: middle; }
-    .small { font-size: .85rem; }
-    h4 { margin: 1.25rem 0 .5rem; }
+    h4 { margin: 1.4rem 0 .5rem; }
+    details { border-top: 1px solid var(--border); }
+    .wide { overflow-x: auto; }
+    .balance > div { display: grid; grid-template-columns: 4.6rem 1fr 4.4rem; gap: .6rem; align-items: center; min-height: 28px; }
+    .split { display: flex; gap: 2px; height: 12px; }
+    .split i { flex-basis: 0; border-radius: 2px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
   `,
 })
 export class LvNetworkPanel {
   readonly projectId = input.required<string>();
   readonly canEdit = input(false);
   readonly layersChange = output<LvLayers | null>();
+  readonly networkChange = output<LvNetwork | null>();
+  /** A feeder picked from the list, to show on the map. */
+  readonly focusFeeder = output<string | null>();
 
   private readonly api = inject(LvNetworkApi);
 
@@ -190,6 +219,25 @@ export class LvNetworkPanel {
     const links = sourceLinkResult(a);
     return links ? [...a.feeders, links] : a.feeders;
   });
+
+  protected readonly selected = signal<string | null>(null);
+  protected readonly rows = computed<FeederRow[]>(() => {
+    const n = this.network();
+    const results = new Map((n?.analysis?.feeders ?? []).map((f) => [f.feeder, f]));
+    if (!n || !results.size) return [];
+    const connected = (id: string) => (n.loads ? n.loads.connections.filter((c) => c.feeder === id).length : null);
+    return n.feeders.map((f, i) => {
+      // A feeder nothing is connected to has no drop or loading to speak of; 0 % would read as a good result.
+      const idle = !!n.loads && !connected(f.id);
+      const r = idle ? undefined : results.get(f.id);
+      return { id: f.id, colour: this.colour(i), customers: n.loads ? connected(f.id) : null, dropPct: r?.maxDropPct ?? null, loadPct: r?.maxUtilisationPct ?? null, passes: r?.passes ?? true };
+    });
+  });
+
+  protected select(feeder: string | null): void {
+    this.selected.set(feeder);
+    this.focusFeeder.emit(feeder);
+  }
 
   constructor() {
     effect(() => {
@@ -231,6 +279,8 @@ export class LvNetworkPanel {
 
   private show(n: LvNetwork | null): void {
     this.network.set(n);
+    this.selected.set(null);
+    this.networkChange.emit(n);
     this.layersChange.emit(n ? lvLayers(n) : null);
   }
 }
